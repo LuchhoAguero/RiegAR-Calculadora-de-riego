@@ -16,7 +16,7 @@ const built = await build({ configFile: false, mode: "staging", logLevel: "silen
 const code = (Array.isArray(built) ? built[0] : built).output.find(file => file.type === "chunk").code;
 const api = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 const token = userId => `e30.${Buffer.from(JSON.stringify({ userId, exp: Date.now() / 1000 + 3600 })).toString("base64url")}.offline_signature`;
-const capability = () => ({ contractVersion: V2_CONTRACT, modelVersion: V2_MODEL, sourceHash: V2_SOURCE, creationEnabled: true, frontendOrigin: ACADEMIC_APP_ORIGIN });
+const capability = () => ({ contractVersion: V2_CONTRACT, modelVersion: V2_MODEL, sourceHash: V2_SOURCE, creationEnabled: true, creationScope: "owners", frontendOrigin: ACADEMIC_APP_ORIGIN });
 const snapshot = () => structuredClone(fixtures.find(item => item.id === "golden").snapshot);
 let storage, calls, currentToken;
 beforeEach(() => {
@@ -59,7 +59,7 @@ test("REAL capacidad válida: GET autenticado y un único POST contractual sin s
   assert.equal(calls.length, 2, "La capacidad es de un solo uso");
 });
 
-for (const [field, value] of [["creationEnabled", false], ["creationEnabled", "true"], ["contractVersion", "irrigation-contract-v1"], ["modelVersion", "other"], ["sourceHash", "wrong"], ["frontendOrigin", "https://foreign.invalid"], ["frontendOrigin", undefined]]) {
+for (const [field, value] of [["creationEnabled", false], ["creationEnabled", "true"], ["creationScope", "trial"], ["creationScope", undefined], ["contractVersion", "irrigation-contract-v1"], ["modelVersion", "other"], ["sourceHash", "wrong"], ["frontendOrigin", "https://foreign.invalid"], ["frontendOrigin", undefined]]) {
   test(`REAL discrepancia ${field}=${value} impide POST`, async () => {
     globalThis.fetch = async (url, options) => { calls.push({ url, options }); return Response.json({ ...capability(), [field]: value }); };
     await assert.rejects(api.getIrrigationCreationCapability(currentToken), { code: "SIMULATION_CAPABILITY_MISMATCH", phase: "capability" });
