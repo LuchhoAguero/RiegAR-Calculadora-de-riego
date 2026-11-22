@@ -3,7 +3,7 @@ import s from "./Hero.module.scss";
 import { Link } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
 import { FiUser, FiMapPin, FiFolder } from "react-icons/fi";
-import { academicDemoAvailable, ACADEMIC_DEMO_FORM_PATH, realSimulationPreparation } from "../../utils/irrigationAvailability.js";
+import { IRRIGATION_MODULE_NAME, IRRIGATION_MODULE_PATH } from "../../utils/irrigationAvailability.js";
 
 export default function Hero() {
   const { isLoggedIn } = useContext(AuthContext);
@@ -21,13 +21,12 @@ export default function Hero() {
                 Organizá tus fincas y consultá sus simulaciones de riego guardadas en un mismo lugar.
               </p>
               <div className={s.cta}>
-                {isLoggedIn ? <Link className={s.btnPrimary} to="/fincas">Ir a Mis fincas</Link> : <>
-                  <Link className={s.btnPrimary} to="/registro">Crear cuenta</Link>
+                <Link className={s.btnPrimary} to={IRRIGATION_MODULE_PATH}>{IRRIGATION_MODULE_NAME}</Link>
+                {isLoggedIn ? <Link className={s.btnGhost} to="/fincas">Ir a Mis fincas</Link> : <>
+                  <Link className={s.btnGhost} to="/registro">Crear cuenta</Link>
                   <Link className={s.btnGhost} to="/login">Iniciar sesión</Link>
                 </>}
-                {academicDemoAvailable && <Link className={s.btnGhost} to={ACADEMIC_DEMO_FORM_PATH}>Ver demo V2</Link>}
               </div>
-              <p className={s.availability}>{realSimulationPreparation ? "Prepará escenarios desde una finca. El cálculo y el guardado dependen de la disponibilidad autenticada del servicio. La demo visual sigue disponible con su ejemplo oficial." : academicDemoAvailable ? "Explorá el asistente y los resultados del ejemplo oficial. La demo no calcula ni guarda; la creación real sigue en preparación." : "La nueva simulación de riego por surcos está en preparación."}</p>
             </div>
           </div>
           <div className={s.visual}>

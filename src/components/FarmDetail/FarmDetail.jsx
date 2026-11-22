@@ -5,13 +5,14 @@ import { IrrigationDraftContext } from "../../context/IrrigationDraftContext.jsx
 import useOwnedFarm from "../../hooks/useOwnedFarm.js";
 import SimulationHistory from "../SimulationHistory/SimulationHistory.jsx";
 import s from "./FarmDetail.module.scss";
-import { academicDemoAvailable, ACADEMIC_DEMO_FORM_PATH, isSimulationSandbox, localSimulationPreparation, realSimulationPreparation, simulationPreparationAvailable, SIMULATION_SANDBOX_NOTICE } from "../../utils/irrigationAvailability.js";
+import { IRRIGATION_MODULE_NAME, isSimulationSandbox, localSimulationPreparation, realSimulationPreparation, simulationPreparationAvailable, SIMULATION_SANDBOX_NOTICE } from "../../utils/irrigationAvailability.js";
 const SubmissionStatus = simulationPreparationAvailable ? lazy(() => import("../SimulationSubmission/SubmissionStatus.jsx")) : null;
 
 function OwnedFarm({ fincaId, sessionToken }) {
   const view = useOwnedFarm(fincaId, sessionToken);
   const draftContext = useContext(IrrigationDraftContext);
   const { validId } = view;
+  const availability = draftContext?.availability;
 
   return <div className={`${s.detail} container`}>
     <Link className={s.backLink} to="/fincas">Volver a Mis fincas</Link>
@@ -28,8 +29,28 @@ function OwnedFarm({ fincaId, sessionToken }) {
         </section>
         {isSimulationSandbox() && <p className={s.loading} role="note">{SIMULATION_SANDBOX_NOTICE}</p>}
         {SubmissionStatus && <Suspense fallback={null}><SubmissionStatus fincaId={fincaId} /></Suspense>}
+        <section className={s.simulations} aria-labelledby="farm-simulations-title">
+          <h2 id="farm-simulations-title">{IRRIGATION_MODULE_NAME}</h2>
+          {realSimulationPreparation ? (
+            <>
+              <p role="status">{availability?.message}</p>
+              {availability?.status === "enabled" && (
+                <Link className={s.secondary} to={`/fincas/${fincaId}/simulaciones/nueva`}>Nueva simulación</Link>
+              )}
+              {availability?.status === "disabled" && (
+                <button className={s.secondary} type="button" onClick={draftContext.refreshCapability}>Consultar disponibilidad</button>
+              )}
+            </>
+          ) : (
+            <>
+              <p>El guardado de nuevas simulaciones está desactivado. Podés consultar el historial de esta finca.</p>
+              {localSimulationPreparation && (
+                <Link className={s.secondary} to={`/fincas/${fincaId}/simulaciones/nueva`}>Preparar simulación (solo local)</Link>
+              )}
+            </>
+          )}
+        </section>
         <SimulationHistory fincaId={fincaId} sessionToken={sessionToken} />
-        <section className={s.simulations} aria-labelledby="farm-simulations-title"><p className={s.eyebrow}>Riego por surcos</p><h2 id="farm-simulations-title">Simulaciones de la finca</h2>{realSimulationPreparation ? <><p role="status">{draftContext?.availability.message}</p>{draftContext?.availability.status === "enabled" ? <Link className={s.secondary} to={`/fincas/${fincaId}/simulaciones/nueva`}>Nueva simulación</Link> : draftContext?.availability.status !== "loading" && <button className={s.secondary} type="button" onClick={draftContext?.refreshCapability}>Consultar disponibilidad</button>}</> : <><p>La nueva simulación de riego por surcos está en preparación.</p><p>La creación sigue deshabilitada. Podés consultar los resultados guardados en el historial de esta finca.</p>{localSimulationPreparation && <Link className={s.secondary} to={`/fincas/${fincaId}/simulaciones/nueva`}>Preparar simulación (solo local)</Link>}</>}{academicDemoAvailable && <p><Link className={s.secondary} to={ACADEMIC_DEMO_FORM_PATH}>Explorar demo V2</Link> · Ejemplo independiente de esta finca, sin cálculo ni guardado.</p>}</section>
         <details className={s.previous} onKeyDown={event => {
           if (event.key === "Escape" && event.currentTarget.open) {
             event.preventDefault();

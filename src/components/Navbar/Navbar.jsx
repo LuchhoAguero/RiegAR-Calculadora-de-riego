@@ -4,6 +4,7 @@ import s from "./Navbar.module.scss";
 import logo from "../../assets/images/riegar-logo.png";
 import { AuthContext } from "../../context/AuthContext";
 import Modal from "../Modal/Modal.jsx"; // 1. Importamos el Modal
+import { IRRIGATION_MODULE_NAME, IRRIGATION_MODULE_PATH } from "../../utils/irrigationAvailability.js";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
@@ -77,6 +78,10 @@ export default function Navbar() {
 
           <nav id="primary-navigation" aria-label="Navegación principal"
             onKeyDown={handleNavigationKeyDown} className={`${s.menu} ${open ? s.isOpen : ""}`}>
+            <Link to={IRRIGATION_MODULE_PATH} onClick={closeNavigation}
+              aria-current={pathname === IRRIGATION_MODULE_PATH ? "page" : undefined}>
+              {IRRIGATION_MODULE_NAME}
+            </Link>
             {isLoggedIn && (
               <Link
                 to="/fincas"

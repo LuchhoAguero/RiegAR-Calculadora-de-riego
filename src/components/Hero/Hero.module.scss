@@ -29,7 +29,6 @@
 .cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
 .btnPrimary { @include button-primary; }
 .btnGhost { @include button-secondary; }
-.availability { color: $color-crop; background: $color-crop-soft; padding: 1rem; border-radius: $radius-sm; font-size: .9rem; line-height: 1.6; margin: .5rem 0 0; }
 .visual {
   min-width: 0;
   padding: 10rem 1.25rem 1.25rem;

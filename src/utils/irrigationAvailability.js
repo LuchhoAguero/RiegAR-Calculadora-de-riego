@@ -7,6 +7,8 @@ export const localSimulationPreparation = servedByVite && import.meta.env?.DEV =
 export const academicDemoAvailable = import.meta.env?.MODE === "staging";
 export const ACADEMIC_DEMO_FORM_PATH = "/demo/simulacion-v2";
 export const ACADEMIC_DEMO_RESULTS_PATH = "/demo/resultados-v2";
+export const IRRIGATION_MODULE_PATH = "/simulacion-de-riego";
+export const IRRIGATION_MODULE_NAME = "Simulación y eficiencia de riego";
 export const ACADEMIC_API_ORIGIN = "https://riegar-api-demo.onrender.com";
 export const ACADEMIC_APP_ORIGIN = "https://riegar-academico.netlify.app";
 
