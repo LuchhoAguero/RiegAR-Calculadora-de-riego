@@ -220,7 +220,7 @@ export const getIrrigationCreationCapability = async sessionToken => {
       method: "GET", headers: getAuthHeaders(true), redirect: "error",
     }, 200);
     if (!currentSession(sessionToken)) throw creationDisabled();
-    if (capability?.creationEnabled !== true || capability.creationScope !== "owners" || capability.contractVersion !== V2_CONTRACT ||
+    if (capability?.creationEnabled !== true || !["pilot", "owners"].includes(capability.creationScope) || capability.contractVersion !== V2_CONTRACT ||
         capability.modelVersion !== V2_MODEL || capability.sourceHash !== V2_SOURCE ||
         capability.frontendOrigin !== globalThis.location.origin) {
       throw new ApiError("El servicio no confirmó la creación con el contrato V2 esperado. Podés seguir consultando el historial.", { code: "SIMULATION_CAPABILITY_MISMATCH" });

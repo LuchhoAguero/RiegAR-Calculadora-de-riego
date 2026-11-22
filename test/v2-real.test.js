@@ -59,7 +59,21 @@ test("REAL capacidad válida: GET autenticado y un único POST contractual sin s
   assert.equal(calls.length, 2, "La capacidad es de un solo uso");
 });
 
-for (const [field, value] of [["creationEnabled", false], ["creationEnabled", "true"], ["creationScope", "trial"], ["creationScope", undefined], ["contractVersion", "irrigation-contract-v1"], ["modelVersion", "other"], ["sourceHash", "wrong"], ["frontendOrigin", "https://foreign.invalid"], ["frontendOrigin", undefined]]) {
+test("REAL piloto limitado utiliza el mismo permiso efímero y emite un solo POST", async () => {
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return options.method === "GET"
+      ? Response.json({ ...capability(), creationScope: "pilot" })
+      : Response.json(snapshot(), { status: 201 });
+  };
+  const permit = await api.getIrrigationCreationCapability(currentToken);
+  assert.equal(permit.creationScope, "pilot");
+  await api.createIrrigationSimulation(7, snapshot().input, permit);
+  await assert.rejects(api.createIrrigationSimulation(7, snapshot().input, permit), { code: "SIMULATION_CREATION_DISABLED" });
+  assert.deepEqual(calls.map(call => call.options.method), ["GET", "POST"]);
+});
+
+for (const [field, value] of [["creationEnabled", false], ["creationEnabled", "true"], ["creationScope", "trial"], ["creationScope", "Pilot"], ["creationScope", undefined], ["contractVersion", "irrigation-contract-v1"], ["modelVersion", "other"], ["sourceHash", "wrong"], ["frontendOrigin", "https://foreign.invalid"], ["frontendOrigin", undefined]]) {
   test(`REAL discrepancia ${field}=${value} impide POST`, async () => {
     globalThis.fetch = async (url, options) => { calls.push({ url, options }); return Response.json({ ...capability(), [field]: value }); };
     await assert.rejects(api.getIrrigationCreationCapability(currentToken), { code: "SIMULATION_CAPABILITY_MISMATCH", phase: "capability" });
