@@ -26,6 +26,9 @@ export function verifiedCreation(snapshot, attempt) {
 }
 export function submissionError(error) {
   if (error?.phase === "capability" || error?.code === "SIMULATION_CAPABILITY_MISMATCH") return { status: "denied", message: "No se envió la simulación: no pudimos verificar la disponibilidad del servicio. Consultá su disponibilidad antes de intentar guardar.", fields: {} };
+  if (error?.status === 409 && error.code === "PILOT_ALREADY_SAVED") {
+    return { status: "pilot-spent", message: "Ya usaste tu único guardado del piloto. Podés consultar la simulación guardada en el historial de la finca correspondiente.", fields: {} };
+  }
   if (error?.code === "SIMULATION_CREATION_DISABLED") return { status: "denied", message: error.message, fields: {} };
   if (["NETWORK_ERROR", "INVALID_RESPONSE"].includes(error?.code)) return { status: "uncertain", message: UNCERTAIN_MESSAGE, fields: {} };
   const rejected = (error?.status === 400 && ["INVALID_REQUEST", "INVALID_ROUTE_PARAMETER", "INVALID_APPLICATION_INPUT", "INVALID_IRRIGATION_INPUT", "invalid_input"].includes(error.code)) ||
@@ -54,6 +57,7 @@ export function createSubmissionController({ enabled, send, isCurrent, onChange,
     locked: () => ["pending", "uncertain"].includes(state.status),
     reset() {
       if (state.status === "pending") return false;
+      if (state.status === "pilot-spent") return true;
       sequence++; publish({ status: "idle", attempt: null, snapshot: null, message: "", fields: {} }); return true;
     },
     authorizeRepeat() {
@@ -66,7 +70,7 @@ export function createSubmissionController({ enabled, send, isCurrent, onChange,
     },
     dispose() { disposed = true; sequence++; state = { status: "idle", attempt: null, snapshot: null, message: "", fields: {} }; },
     async submit(fincaId, values, resolutions) {
-      if (!current() || !enabled || ["pending", "uncertain", "confirmed"].includes(state.status)) return false;
+      if (!current() || !enabled || ["pending", "uncertain", "confirmed", "pilot-spent"].includes(state.status)) return false;
       const built = buildV2Payload(values, resolutions);
       if (!built.ok) { publish({ ...state, status: "rejected", message: "Revisá los datos indicados antes de enviar.", fields: built.errors }); return false; }
       const request = ++sequence, attempt = freeze({ fincaId: String(fincaId), payload: copy(built.payload), startedAt: now() });

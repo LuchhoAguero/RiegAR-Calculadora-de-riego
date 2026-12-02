@@ -132,3 +132,21 @@ test("REAL confirmación usa snapshot verificado y textos de servicio real", asy
   assert.equal(controller.getState().status, "confirmed");
   assert.match(controller.getState().message, /HTTP 201/); assert.doesNotMatch(controller.getState().message, /simulada/);
 });
+
+test("a definitive pilot quota conflict preserves history and blocks repeat across farms in the session", async () => {
+  let posts = 0;
+  const controller = createSubmissionController({
+    enabled: true, real: true, isCurrent: () => true, onChange: () => {},
+    send: async () => { posts++; throw { status: 409, code: "PILOT_ALREADY_SAVED" }; },
+  });
+  const draft = createAcademicDemoDraft();
+  assert.equal(await controller.submit(7, draft.values, draft.resolutions), false);
+  assert.equal(controller.getState().status, "pilot-spent");
+  assert.match(controller.getState().message, /único guardado del piloto/);
+  assert.match(controller.getState().message, /historial/);
+  assert.equal(controller.authorizeRepeat(), false);
+  assert.equal(controller.reset(), true);
+  assert.equal(controller.getState().status, "pilot-spent");
+  assert.equal(await controller.submit(8, draft.values, draft.resolutions), false);
+  assert.equal(posts, 1);
+});
