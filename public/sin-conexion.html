@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b2e4e">
+    <title>Sin conexión · RiegAR</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { display: grid; min-height: 100vh; min-height: 100dvh; place-items: center; margin: 0; padding: 1rem; color: #0b2e4e; background: #f3f8f4; font: 1rem/1.5 system-ui, sans-serif; }
+      main { width: min(100%, 30rem); padding: clamp(1rem, 5vw, 2rem); border: 1px solid #d8e2dc; border-radius: 1rem; background: white; }
+      img { display: block; width: 3.5rem; height: 3.5rem; border-radius: .7rem; }
+      h1 { margin: .85rem 0 .35rem; font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.15; }
+      p { margin: 0 0 1.15rem; color: #41566a; }
+      a { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0 .4rem .5rem 0; padding: .5rem .75rem; border-radius: .5rem; background: #206d49; color: white; font-weight: 650; text-decoration: none; }
+      a + a { background: #e9f5ed; color: #123b2c; }
+      a:focus-visible { outline: 2px solid #0b2e4e; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/riegar-192.png" width="56" height="56" alt="RiegAR">
+      <h1>Sin conexión</h1>
+      <p>Consultá la guía o abrí el modo de campo para registrar un riego en una finca preparada. El historial completo requiere conexión.</p>
+      <a href="/modo-de-campo">Abrir modo de campo</a>
+      <a href="/guia">Abrir guía de riego</a>
+      <a href="/">Ir al inicio</a>
+    </main>
+  </body>
+</html>

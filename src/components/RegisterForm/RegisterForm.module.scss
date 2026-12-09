@@ -1,10 +1,20 @@
 @use "../../styles/_variables.scss" as *;
 @use "../../styles/_mixins.scss" as *;
 
-.formContainer { width: 100%; margin: 0 auto; max-width: 500px; }
+.formContainer { width: 100%; line-height: 1.5; }
 .field { @include field; }
-.submitBtn { @include button-primary; width: 100%; }
+.submitBtn {
+  @include button-primary;
+  width: 100%;
+  background: $color-crop;
+  color: white;
+  &:hover:not(:disabled) { background: #18583a; color: white; }
+}
 .secondaryText { color: $color-muted; }
+.passwordHint { margin: -.35rem 0 1rem; color: $color-muted; font-size: .875rem; }
 .errorText { @include feedback($color-error, $color-error-soft); }
 .successText { @include feedback($color-success, $color-success-soft); }
 .secondaryLink { display: inline-flex; align-items: center; min-height: 44px; padding-block: .65rem; color: $color-primary; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.secondaryLink + .secondaryLink { margin-inline-start: 1rem; }
+.textButton { @include button-secondary; margin-bottom: .35rem; display: flex; }
+.formFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .55rem; margin-top: 1rem; border-top: 1px solid $color-line; font-size: .9rem; }

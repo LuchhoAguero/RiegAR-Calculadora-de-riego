@@ -1,0 +1,101 @@
+@use "../styles/_variables.scss" as *;
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(12.5rem, .32fr) minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 1.75rem);
+  align-items: start;
+}
+
+.contents {
+  position: sticky;
+  top: 6rem;
+
+  ul { list-style: none; padding: 0; margin: 0; }
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: .4rem .55rem;
+    border-radius: $radius-sm;
+    color: $color-crop;
+    font-weight: 650;
+
+    &:hover { background: $color-crop-soft; }
+  }
+}
+
+.sections { display: grid; gap: 1rem; min-width: 0; }
+.topic h2 { scroll-margin-top: 6rem; }
+.topic h3 { margin: 0 0 .45rem; font-size: 1.04rem; }
+.topic p { margin: 0 0 1rem; color: $color-text; }
+.topic > p:last-child { margin-bottom: 0; }
+
+.steps {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+
+  li { padding-inline-start: .2rem; }
+  li::marker { color: $color-crop; font-weight: 750; }
+  li + li { border-top: 1px solid $color-line; margin-top: 1rem; padding-top: 1rem; }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.4rem; margin: 0; }
+}
+
+.steps dt, .definitions dt { font-weight: 720; line-height: 1.4; }
+.steps dt small { color: $color-muted; font-weight: 500; font-size: .87em; }
+.steps dd, .definitions dd { margin: .2rem 0 0; color: $color-muted; line-height: 1.5; }
+
+.definitions {
+  display: grid;
+  gap: .8rem;
+  margin: 0;
+
+  div { border-inline-start: 3px solid #bbdcc4; padding-inline-start: .75rem; }
+}
+
+.resultGroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: 1.15rem;
+
+  div { border: 1px solid $color-line; border-radius: $radius-md; padding: .85rem; background: #f6faf7; }
+  p { margin: 0; color: $color-muted; }
+}
+
+.example {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  margin: 0 0 1rem;
+
+  div { border-radius: $radius-md; padding: .8rem; background: $color-crop-soft; }
+  dt { color: $color-muted; font-size: .9rem; }
+  dd { margin: .3rem 0 0; color: $color-crop; font-size: clamp(1.05rem, 2vw, 1.35rem); font-weight: 750; }
+}
+
+.exampleInputs {
+  margin-bottom: 1rem;
+  summary { color: $color-crop; font-weight: 700; padding-block: .5rem; cursor: pointer; }
+  ul { margin: .25rem 0; padding-inline-start: 1.2rem; }
+  li + li { margin-top: .25rem; }
+}
+
+.references {
+  padding-inline: .25rem;
+  color: $color-muted;
+  h2 { font-size: 1rem; margin: 0; }
+  ul { padding-inline-start: 1.2rem; margin: .45rem 0 0; }
+  li + li { margin-top: .4rem; }
+  a { text-decoration: underline; text-underline-offset: .17em; }
+}
+
+@media (max-width: 52rem) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .contents { position: static; }
+  .contents ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
+}
+
+@media (max-width: 35rem) {
+  .steps dl, .resultGroups, .contents ul { grid-template-columns: minmax(0, 1fr); }
+}

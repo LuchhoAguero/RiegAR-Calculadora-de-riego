@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useEffect, useState } from "react";
-import { isTokenCurrent, tokenExpiresAt, SESSION_INVALIDATED } from "./session.js";
+import { isTokenCurrent, sessionOwnerId, tokenExpiresAt, SESSION_INVALIDATED } from "./session.js";
+import { clearFieldAccess } from "../utils/fieldAccess.js";
 
 export const AuthContext = createContext();
 
@@ -10,6 +11,7 @@ export const AuthProvider = ({ children }) => {
   });
 
   const logout = useCallback(() => {
+    clearFieldAccess();
     localStorage.removeItem("token");
     setToken(null);
   }, []);
@@ -20,7 +22,8 @@ export const AuthProvider = ({ children }) => {
       clearTimeout(timer);
       const stored = localStorage.getItem("token");
       if (!isTokenCurrent(stored)) {
-        logout();
+        localStorage.removeItem("token");
+        setToken(null);
         return;
       }
       setToken(stored);
@@ -41,10 +44,11 @@ export const AuthProvider = ({ children }) => {
       window.removeEventListener("focus", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [token, logout]);
+  }, [token]);
 
   const login = newToken => {
     if (!isTokenCurrent(newToken)) throw new Error("La sesión recibida no es válida. Volvé a iniciar sesión.");
+    clearFieldAccess(sessionOwnerId(newToken));
     localStorage.setItem("token", newToken);
     setToken(newToken);
   };

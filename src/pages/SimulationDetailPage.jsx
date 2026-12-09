@@ -1,6 +1,8 @@
 import React, { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { FaCheckCircle } from "react-icons/fa";
 import { AuthContext } from "../context/AuthContext";
+import { IrrigationDraftContext } from "../context/IrrigationDraftContext.jsx";
 import { ApiError, getIrrigationSimulationDetail, isValidResourceId } from "../services/apiService.js";
 import { readErrorMessage } from "../utils/irrigationHistory.js";
 import SimulationResults from "../components/IrrigationResults/SimulationResults.jsx";
@@ -9,6 +11,9 @@ import { isSimulationSandbox, simulationPreparationAvailable, SIMULATION_SANDBOX
 const SubmissionComparison = simulationPreparationAvailable ? lazy(() => import("../components/SimulationSubmission/SubmissionComparison.jsx")) : null;
 
 function OwnedSimulation({ fincaId, simulationId, sessionToken }) {
+  const { submission, real } = useContext(IrrigationDraftContext) ?? {};
+  const justSaved = real && submission?.status === "confirmed" &&
+    submission.attempt.fincaId === fincaId && String(submission.snapshot.simulation.id) === simulationId;
   const [view, setView] = useState({ loading: true, snapshot: null, error: null });
   const [attempt, setAttempt] = useState(0);
   const root = useRef(null);
@@ -30,10 +35,17 @@ function OwnedSimulation({ fincaId, simulationId, sessionToken }) {
   return <div className={`${s.detail} container`} ref={root}>
     <Link className={s.backLink} to={isValidResourceId(fincaId) ? `/fincas/${fincaId}#historial-simulaciones` : "/fincas"}>Volver al historial de la finca</Link>
     {isSimulationSandbox() && <p className={s.loading} role="note">{SIMULATION_SANDBOX_NOTICE}</p>}
-    {!validIds ? <><h1>Simulación no disponible</h1><p className={s.error} role="alert">Los identificadores de finca y simulación deben ser válidos.</p></>
+    {!validIds ? <><h1>Simulación no disponible</h1><p className={s.error} role="alert">Abrí la simulación desde el historial de la finca.</p></>
       : view.loading ? <><h1>Detalle de simulación</h1><p className={s.loading} role="status">Consultando la simulación guardada...</p></>
       : view.error ? <><h1>No pudimos consultar la simulación</h1><p className={s.error} role="alert">{readErrorMessage(view.error)}</p><button className={s.secondary} type="button" onClick={() => setAttempt(value => value + 1)}>Volver a consultar</button></>
-      : <>{SubmissionComparison && <Suspense fallback={null}><SubmissionComparison snapshot={view.snapshot} fincaId={fincaId} /></Suspense>}<SimulationResults snapshot={view.snapshot} /></>}
+      : <>
+        {justSaved && <p className={s.saved} role="status"><FaCheckCircle aria-hidden="true" /> Simulación guardada en el historial de tu finca.</p>}
+        {isValidResourceId(view.snapshot?.simulation?.riegoId) && <p>
+          <Link className={s.secondary} to={`/fincas/${fincaId}#riegos-finca`}>Ver riegos de la finca</Link>
+        </p>}
+        {SubmissionComparison && <Suspense fallback={null}><SubmissionComparison snapshot={view.snapshot} fincaId={fincaId} /></Suspense>}
+        <SimulationResults snapshot={view.snapshot} />
+      </>}
   </div>;
 }
 export default function SimulationDetailPage() {

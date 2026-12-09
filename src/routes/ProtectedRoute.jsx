@@ -1,14 +1,14 @@
 // src/routes/ProtectedRoute.jsx
 import React, { useContext } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 
 export default function ProtectedRoute({ children }) {
   const { isLoggedIn } = useContext(AuthContext);
+  const { pathname, search, hash } = useLocation();
 
   if (!isLoggedIn) {
-    // Si el usuario no está logueado, redirige a la página de login
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: { pathname, search, hash } }} />;
   }
 
   // Si está logueado, muestra el componente hijo (la página)

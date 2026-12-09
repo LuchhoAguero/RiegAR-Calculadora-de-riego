@@ -7,6 +7,7 @@ import { FIELDS } from "../src/utils/irrigationV2Form.js";
 import { SIMULATION_MOCK_ORIGIN, isSimulationSandbox } from "../src/utils/irrigationAvailability.js";
 import { createSubmissionController, compareSubmissionInputs, submissionError, UNCERTAIN_MESSAGE } from "../src/utils/irrigationSubmission.js";
 import { createIrrigationSimulation as unconfiguredCreation } from "../src/services/apiService.js";
+import { parseLocalIrrigationDate } from "../src/utils/irrigationDate.js";
 const clone = value => structuredClone(value), snapshot = () => clone(fixtures[0].snapshot);
 const valueAt = (object, path) => path.split(".").reduce((value, key) => value?.[key], object);
 const values = () => Object.fromEntries(FIELDS.map(field => [field.path, String(field.path === "name" ? snapshot().simulation.name : valueAt(snapshot().input, field.path))]));
@@ -32,6 +33,22 @@ test("H captura el payload V2 contractual, un intento y snapshot inmutable", asy
   assert.equal(f.controller.getState().status, "confirmed"); assert.equal(f.controller.getState().attempt.startedAt, 42);
   assert.ok(Object.isFrozen(f.controller.getState().snapshot.input.furrow)); assert.deepEqual(f.controller.getState().snapshot, snapshot());
   assert.deepEqual(Object.keys(f.calls[0][1]).sort(), ["crop", "furrow", "irrigation", "name", "soil"]);
+});
+test("the standalone simulation confirms the actual irrigation time separately from its save time", async () => {
+  const irrigatedAt = parseLocalIrrigationDate("2026-12-08T08:30");
+  assert.equal(irrigatedAt, new Date(2026, 11, 8, 8, 30).toISOString());
+  assert.equal(parseLocalIrrigationDate("2026-02-30T08:30"), null);
+  const confirmed = fixture({ send: async () => {
+    const saved = snapshot();
+    saved.simulation.irrigatedAt = irrigatedAt;
+    return saved;
+  } });
+  await confirmed.controller.submit("7", values(), {}, irrigatedAt);
+  assert.equal(confirmed.calls[0][2], irrigatedAt);
+  assert.equal(confirmed.controller.getState().status, "confirmed");
+  const missingDate = fixture();
+  await missingDate.controller.submit("7", values(), {}, irrigatedAt);
+  assert.equal(missingDate.controller.getState().status, "uncertain");
 });
 test("H deshabilitado y sesión terminada no realizan solicitudes", async () => {
   const disabled = fixture({ enabled: false }); await disabled.controller.submit("7", values(), {}); assert.equal(disabled.calls.length, 0);

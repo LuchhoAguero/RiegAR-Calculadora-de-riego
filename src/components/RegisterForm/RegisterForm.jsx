@@ -2,8 +2,10 @@
 
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import s from "./RegisterForm.module.scss"; // Importa sus propios estilos
+import PasswordField from "../PasswordField/PasswordField.jsx";
+import s from "./RegisterForm.module.scss";
 import { registerUser } from "../../services/apiService";
+import { newPasswordError, PASSWORD_HINT } from "../../utils/passwordPolicy.js";
 export default function RegisterForm() {
   const [formData, setFormData] = useState({
     nombre: "",
@@ -16,26 +18,32 @@ export default function RegisterForm() {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData(previous => ({ ...previous, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
-    // 3. Convierte la función en async
     e.preventDefault();
-    setIsLoading(true); // Activa el estado de carga
-    setApiError(null); // Limpia errores anteriores
+    if (isLoading) return;
+    const passwordError = newPasswordError(formData.password);
+    if (passwordError) {
+      setApiError(passwordError);
+      setSuccessMessage(null);
+      return;
+    }
+    setIsLoading(true);
+    setApiError(null);
     setSuccessMessage(null);
 
     try {
-      // 4. Llama a la API
       const data = await registerUser(formData);
-      setSuccessMessage(data.message); // Muestra el mensaje de éxito del backend
-      setFormData({ nombre: "", email: "", password: "" }); // Limpia el formulario
+      setSuccessMessage(data.verificationRequired
+        ? `${data.message} Revisá también la carpeta de correo no deseado.`
+        : data.message);
+      setFormData({ nombre: "", email: "", password: "" });
     } catch (error) {
-      // 5. Atrapa el error si la API falla
-      setApiError(error.message); // Muestra el error (ej. "El email ya está registrado.")
+      setApiError(error.message);
     } finally {
-      setIsLoading(false); // Desactiva el estado de carga
+      setIsLoading(false);
     }
   };
   return (
@@ -48,6 +56,7 @@ export default function RegisterForm() {
           name="nombre"
           value={formData.nombre}
           onChange={handleInputChange}
+          autoComplete="name"
           required
         />
       </div>
@@ -59,37 +68,22 @@ export default function RegisterForm() {
           name="email"
           value={formData.email}
           onChange={handleInputChange}
+          autoComplete="email"
           required
         />
       </div>
-      <div className={s.field}>
-        <label htmlFor="password">Contraseña</label>
-        <input
-          type="password"
-          id="password"
-          name="password"
-          value={formData.password}
-          onChange={handleInputChange}
-          required
-          autoComplete="new-password"
-        />
-      </div>
+      <PasswordField id="password" label="Contraseña" name="password" value={formData.password} aria-describedby="register-password-hint"
+        onChange={handleInputChange} autoComplete="new-password" />
+      <p id="register-password-hint" className={s.passwordHint}>{PASSWORD_HINT}</p>
       {apiError && <p role="alert" className={s.errorText}>{apiError}</p>}
       {successMessage && <p role="status" className={s.successText}>{successMessage}</p>}
       <button type="submit" className={s.submitBtn} disabled={isLoading}>
-        {isLoading ? "Registrando..." : "Registrarse"}
+        {isLoading ? "Registrando…" : "Registrarse"}
       </button>
 
-      <div
-        style={{ marginTop: "1.5rem", textAlign: "center", fontSize: "0.9rem" }}
-      >
-        <span className={s.secondaryText}>¿Ya tienes cuenta? </span>
-        <Link
-          to="/login"
-          className={s.secondaryLink}
-        >
-          Inicia sesión
-        </Link>
+      <div className={s.formFooter}>
+        <span className={s.secondaryText}>¿Ya tenés cuenta?</span>
+        <Link to="/login" className={s.secondaryLink}>Iniciar sesión</Link>
       </div>
     </form>
   );

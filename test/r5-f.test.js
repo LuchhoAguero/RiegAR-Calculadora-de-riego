@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import v1 from "./fixtures/irrigation-v1-snapshot.json" with { type: "json" };
 import v2Fixtures from "../src/fixtures/irrigation-v2-results.json" with { type: "json" };
 import { inspectV1Snapshot, V1_METRICS, V1_INPUT_FIELDS } from "../src/utils/irrigationV1Results.js";
-import { appendHistory, validateHistoryPage } from "../src/utils/irrigationHistory.js";
+import { appendHistory, validateFarmSimulationOverview, validateHistoryPage, validateRecentSimulations } from "../src/utils/irrigationHistory.js";
 const clone = value => structuredClone(value);
 const summary = snapshot => ({ simulation: clone(snapshot.simulation), model: clone(snapshot.model), summary: {
   targetDepthMm: snapshot.output.waterNeed.targetDepthMm, appliedVolumeL: snapshot.output.application.appliedVolumeL,
@@ -13,6 +13,33 @@ const summary = snapshot => ({ simulation: clone(snapshot.simulation), model: cl
 } });
 const page = (items = [summary(v1), summary(v2Fixtures[0].snapshot)]) => ({ items, pagination: { limit: 20, hasMore: false, nextCursor: null } });
 const freeze = value => { if (value && typeof value === "object") { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
+
+test("Resumen de finca conserva métricas globales y rechaza simulaciones de otra finca", () => {
+  const items = Array.from({ length: 5 }, (_, index) => {
+    const item = summary(index % 2 ? v1 : v2Fixtures[0].snapshot);
+    return { ...item, simulation: { ...item.simulation, id: index + 1, fincaId: 7 } };
+  });
+  const overview = { count: 12, averageEfficiencyPct: 62.5, items };
+  assert.equal(validateFarmSimulationOverview(freeze(overview), "7"), overview);
+  assert.throws(() => validateFarmSimulationOverview(overview, "8"), { code: "INVALID_HISTORY_RESPONSE" });
+  assert.throws(() => validateFarmSimulationOverview({ ...overview, items: items.slice(0, 4) }, "7"), { code: "INVALID_HISTORY_RESPONSE" });
+  assert.throws(() => validateFarmSimulationOverview({ ...overview, averageEfficiencyPct: null }, "7"), { code: "INVALID_HISTORY_RESPONSE" });
+  const empty = { count: 0, averageEfficiencyPct: null, items: [] };
+  assert.equal(validateFarmSimulationOverview(empty, "7"), empty);
+});
+
+test("Recientes valida resúmenes V1 y V2 de distintas fincas sin alterar sus volúmenes", () => {
+  const items = page().items.map((item, index) => ({
+    ...item, farmName: `Finca ${index + 1}`, simulation: { ...item.simulation, fincaId: index + 7 },
+  }));
+  assert.equal(validateRecentSimulations(freeze({ items })), items);
+  assert.deepEqual(validateRecentSimulations({ items: [] }), []);
+  assert.throws(() => validateRecentSimulations({ items: Array(6).fill(items[0]) }), { code: "INVALID_HISTORY_RESPONSE" });
+  assert.throws(() => validateRecentSimulations({ items: [{ ...items[0], farmName: "  " }] }), { code: "INVALID_HISTORY_RESPONSE" });
+  const invalid = clone(items[1]);
+  delete invalid.summary.totalAppliedVolumeL;
+  assert.throws(() => validateRecentSimulations({ items: [invalid] }), { code: "INVALID_HISTORY_RESPONSE" });
+});
 
 test("V1 tiene 14 magnitudes y ancho, sin extensiones V2",()=>{
   assert.equal(V1_METRICS.length,14);assert.equal(V1_INPUT_FIELDS.filter(f=>f.type==="number").length,14);

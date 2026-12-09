@@ -1,296 +1,311 @@
-import React, { useState, useEffect, useRef, useContext } from "react";
-import { Link } from "react-router-dom";
-import {
-  getFincas,
-  createFinca,
-  deleteFinca,
-  updateFinca,
-} from "../../services/apiService";
-import Modal from "../Modal/Modal.jsx";
-import s from "./Dashboard.module.scss";
+import React, { useContext, useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { FiDroplet, FiEye, FiMapPin, FiMaximize, FiPlus, FiSearch, FiSliders, FiTrash2, FiEdit2 } from "react-icons/fi";
+import { LuSprout, LuTractor } from "react-icons/lu";
+import { getFincas, createFinca, deleteFinca } from "../../services/apiService";
 import { AuthContext } from "../../context/AuthContext";
-// import { FaEdit, FaTrash } from "react-icons/fa"; // Puedes descomentar si usas los íconos
+import { farmSurface, formatFarmSurface } from "../../utils/farmSurface.js";
+import { emptyFarmDraft, farmLocation, farmPayload } from "../../utils/farmProfile.js";
+import { simulationPreparationAvailable } from "../../utils/irrigationAvailability.js";
+import Modal from "../Modal/Modal.jsx";
+import FarmFields from "./FarmFields.jsx";
+import EditFarmDialog from "./EditFarmDialog.jsx";
+import s from "./Dashboard.module.scss";
+
+const collator = new Intl.Collator("es-AR", { sensitivity: "base", numeric: true });
+
+const comparableName = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const farmRecency = farm => Date.parse(farm.created_at) || 0;
+const newestFirst = (first, second) => farmRecency(second) - farmRecency(first) || second.id - first.id;
+const farmOrder = {
+  recent: newestFirst,
+  name: (first, second) => collator.compare(first.nombre_finca, second.nombre_finca) || newestFirst(first, second),
+  surface: (first, second) => (farmSurface(second.superficie_ha) || 0) - (farmSurface(first.superficie_ha) || 0) || newestFirst(first, second),
+};
+
+function FarmCard({ farm, selectingSimulation, startingSimulation, onEdit, onDelete }) {
+  const farmPath = `/fincas/${farm.id}`;
+  const action = startingSimulation ? "Simular con esta finca" : selectingSimulation ? "Ver simulaciones" : "Ver";
+  return (
+    <li className={s.fincaItem}>
+      <div className={s.farmPhoto} aria-hidden="true"><span>Imagen ilustrativa</span></div>
+      <div className={s.farmInfo}>
+        <h3>{farm.nombre_finca}</h3>
+        <p className={s.location}><FiMapPin aria-hidden="true" /> {farmLocation(farm) || "Sin ubicación"}</p>
+        <dl className={s.farmDetails}>
+          <div>
+            <dt><FiMaximize aria-hidden="true" /><span>Superficie total</span></dt>
+            <dd>{formatFarmSurface(farm.superficie_ha)}</dd>
+          </div>
+          {farm.sistema_riego && (
+            <div>
+              <dt><FiDroplet aria-hidden="true" /><span>Sistema de riego</span></dt>
+              <dd>{farm.sistema_riego}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      <div className={s.actions}>
+        <Link className={s.btnView}
+          to={startingSimulation
+            ? `${farmPath}/simulaciones/nueva`
+            : { pathname: farmPath, hash: selectingSimulation ? "#historial-simulaciones" : "" }}
+          aria-label={`${farm.nombre_finca}: ${selectingSimulation ? action : "Ver finca"}`}>
+          <FiEye aria-hidden="true" /> {action}
+        </Link>
+        {!selectingSimulation && (
+          <>
+            <button type="button" className={s.btnEdit} aria-label={`Editar finca ${farm.nombre_finca}`}
+              onClick={() => onEdit(farm)}><FiEdit2 aria-hidden="true" /> Editar</button>
+            <button type="button" className={s.btnDelete} aria-label={`Eliminar finca ${farm.nombre_finca}`}
+              onClick={() => onDelete(farm)}><FiTrash2 aria-hidden="true" /> Eliminar</button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
 
 function SessionDashboard({ sessionToken }) {
+  const { search } = useLocation();
+  const destination = new URLSearchParams(search).get("ver");
+  const historySelected = destination === "historial";
+  const resultsSelected = destination === "resultados";
+  const startingSimulation = destination === "simular" && simulationPreparationAvailable;
+  const selectingSimulation = historySelected || resultsSelected || startingSimulation;
+  const heading = startingSimulation ? "Elegí una finca" : historySelected ? "Historial de simulaciones" : resultsSelected ? "Resultados de riego" : "Mis fincas";
+  const instructions = historySelected
+    ? "Elegí una finca para consultar sus simulaciones guardadas."
+    : resultsSelected
+      ? "Elegí una finca y abrí el resultado de una simulación guardada."
+      : startingSimulation ? "Seleccioná la finca que querés usar en el asistente de riego." : "Gestioná y consultá la información de tus fincas.";
+
   const [fincas, setFincas] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // Estados para el formulario de nueva finca
-  const [nombreFinca, setNombreFinca] = useState("");
-  const [ubicacion, setUbicacion] = useState("");
-  const [formError, setFormError] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [order, setOrder] = useState("recent");
   const [createOpen, setCreateOpen] = useState(false);
+  const [createDraft, setCreateDraft] = useState(emptyFarmDraft);
+  const [editFarm, setEditFarm] = useState(null);
+  const [fincaToDelete, setFincaToDelete] = useState(null);
+  const [formError, setFormError] = useState(null);
+  const [pending, setPending] = useState(false);
+
   const createButton = useRef(null);
+  const restoreCreateFocus = useRef(false);
   const nameInput = useRef(null);
   const mounted = useRef(false);
+  const inFlight = useRef(false);
   const loadSequence = useRef(0);
   const isCurrentSession = () => mounted.current && localStorage.getItem("token") === sessionToken;
 
-  useEffect(() => {
-    if (createOpen && !isLoading && !error) nameInput.current?.focus();
-  }, [createOpen, isLoading, error]);
-
-  const closeCreateForm = () => {
-    setCreateOpen(false);
-    createButton.current?.focus();
-  };
-
-  // Estados para el modal de borrado
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [fincaToDelete, setFincaToDelete] = useState(null);
-
-  // --- ESTADOS PARA EDICIÓN ---
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [fincaToEdit, setFincaToEdit] = useState({
-    id: "",
-    nombre_finca: "",
-    ubicacion: "",
-  });
-
-  // Función para cargar las fincas del usuario
-  const fetchFincas = async () => {
+  async function fetchFincas() {
     const sequence = ++loadSequence.current;
-    const isCurrentLoad = () => isCurrentSession() && sequence === loadSequence.current;
+    const isCurrent = () => isCurrentSession() && sequence === loadSequence.current;
+    setIsLoading(true);
+    setError(null);
+
     try {
-      setIsLoading(true);
-      setError(null);
       const data = await getFincas();
-      if (!isCurrentLoad()) return;
+      if (!isCurrent()) return;
       if (!Array.isArray(data)) throw new Error("No se pudo interpretar el listado de fincas.");
       setFincas(data);
     } catch (err) {
-      if (isCurrentLoad()) setError(err.message);
+      if (isCurrent()) setError(err.message);
     } finally {
-      if (isCurrentLoad()) setIsLoading(false);
+      if (isCurrent()) setIsLoading(false);
     }
-  };
+  }
 
-  // useEffect para cargar las fincas cuando el componente se monta
   useEffect(() => {
     mounted.current = true;
     fetchFincas();
     return () => { mounted.current = false; loadSequence.current++; };
   }, []);
 
-  // Manejador para crear una nueva finca
-  const handleCreateFinca = async (e) => {
-    e.preventDefault();
-    setFormError(null);
-
-    if (!nombreFinca) {
-      setFormError("El nombre de la finca es obligatorio.");
-      return;
+  useEffect(() => {
+    if (!pending && restoreCreateFocus.current) {
+      restoreCreateFocus.current = false;
+      createButton.current?.focus();
     }
+  }, [pending]);
+
+  function closeCreateForm() {
+    if (inFlight.current) return;
+    setCreateOpen(false);
+    setFormError(null);
+  }
+
+  async function mutate(operation, onSuccess, message) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setFormError(null);
+    setNotice("");
 
     try {
-      await createFinca({ nombre_finca: nombreFinca, ubicacion });
+      await operation();
       if (!isCurrentSession()) return;
-      // Limpia el formulario y recarga la lista de fincas
-      setNombreFinca("");
-      setUbicacion("");
-      fetchFincas();
+      onSuccess();
+      setNotice(message);
+      await fetchFincas();
     } catch (err) {
       if (isCurrentSession()) setFormError(err.message);
+    } finally {
+      inFlight.current = false;
+      if (isCurrentSession()) setPending(false);
     }
-  };
-
-  const openDeleteModal = (e, fincaId) => {
-    e.preventDefault();
-    setFincaToDelete(fincaId);
-    setIsDeleteModalOpen(true);
-  };
-
-  // Función que se ejecuta cuando el usuario confirma en el modal de borrado
-  const confirmDeleteFinca = async () => {
-    if (!fincaToDelete) return;
-
-    try {
-      await deleteFinca(fincaToDelete);
-      if (!isCurrentSession()) return;
-      // Actualizamos el estado local eliminando la finca borrada
-      setFincas(fincas.filter((f) => f.id !== fincaToDelete));
-      setIsDeleteModalOpen(false);
-      setFincaToDelete(null);
-    } catch (err) {
-      if (isCurrentSession()) alert("Error al eliminar: " + err.message);
-    }
-  };
-
-  const openEditModal = (e, finca) => {
-    e.preventDefault();
-    setFincaToEdit(finca); // Cargamos los datos de la finca en el estado
-    setIsEditModalOpen(true);
-  };
-
-  // Función para guardar los cambios de edición
-  const handleUpdateFinca = async (e) => {
-    e.preventDefault(); // Evita recargar la página por el submit del form
-
-    try {
-      await updateFinca(fincaToEdit.id, {
-        nombre_finca: fincaToEdit.nombre_finca,
-        ubicacion: fincaToEdit.ubicacion,
-      });
-      if (!isCurrentSession()) return;
-
-      // Actualizamos la lista localmente (optimistic UI)
-      setFincas(
-        fincas.map((f) =>
-          f.id === fincaToEdit.id ? { ...f, ...fincaToEdit } : f
-        )
-      );
-
-      setIsEditModalOpen(false); // Cerramos modal
-    } catch (err) {
-      if (isCurrentSession()) alert("Error al actualizar: " + err.message);
-    }
-  };
-
-  // --- RENDERIZADO ---
-
-  if (isLoading) {
-    return <div className={s.loadingText} role="status">Cargando tus fincas...</div>;
   }
 
-  if (error) {
-    return <div className={s.errorText}><p role="alert">Error al cargar fincas: {error}</p><button type="button" className={s.btnCancel} onClick={fetchFincas}>Volver a consultar</button></div>;
+  function handleCreate(event) {
+    event.preventDefault();
+    return mutate(() => createFinca(farmPayload(createDraft)), () => {
+      setCreateDraft(emptyFarmDraft);
+      setQuery("");
+      restoreCreateFocus.current = true;
+      setCreateOpen(false);
+    }, "Finca creada.");
   }
+
+  function closeFarmDialog(close) {
+    if (pending) return;
+    close(null);
+    setFormError(null);
+  }
+
+  const searchName = comparableName(query.trim());
+  const visibleFarms = fincas
+    .filter(farm => comparableName(farm.nombre_finca).includes(searchName))
+    .sort(farmOrder[order]);
+  const measuredSurfaces = fincas.map(farm => farmSurface(farm.superficie_ha)).filter(value => value !== null);
+  const total = measuredSurfaces.reduce((sum, value) => sum + Math.round(value * 1000), 0) / 1000;
 
   return (
-    <div className={`${s.dashboard} container`}>
-      <div className={s.pageHead}>
-        <div><h1>Mis fincas</h1><p>Elegí una finca para consultar sus datos y herramientas disponibles.</p></div>
-        <button type="button" ref={createButton} className={s.newFarmBtn}
-          aria-expanded={createOpen} aria-controls="new-farm-panel"
-          onClick={() => createOpen ? closeCreateForm() : setCreateOpen(true)}>Nueva finca</button>
+    <div className={s.dashboard}>
+      <header className={s.banner}>
+        <div className={s.bannerInner}>
+          <span className={s.bannerIcon}><LuSprout aria-hidden="true" /></span>
+          <div><h1>{heading}</h1><p>{instructions}</p></div>
+        </div>
+      </header>
+
+      <div className={s.content}>
+        <div className={s.toolbar}>
+          {!isLoading && !error && (
+            <dl className={s.metrics}>
+              <div>
+                <dt><span className={s.metricIcon}><LuTractor aria-hidden="true" /></span>
+                  <span className={s.metricLabel}>{fincas.length === 1 ? "Registrada" : "Registradas"}</span>
+                </dt>
+                <dd>{fincas.length} {fincas.length === 1 ? "finca" : "fincas"}</dd>
+              </div>
+              <div>
+                <dt><span className={s.metricIcon}><FiMaximize aria-hidden="true" /></span>
+                  <span className={s.metricLabel}>{measuredSurfaces.length === fincas.length ? "Superficie total" : "Superficie registrada"}</span>
+                </dt>
+                <dd>{formatFarmSurface(measuredSurfaces.length ? total : null)}</dd>
+              </div>
+            </dl>
+          )}
+          {selectingSimulation ? (
+            <Link className={s.btnCancel} to="/fincas">Volver a Mis fincas</Link>
+          ) : (
+            <button type="button" ref={createButton} className={s.primary}
+              aria-haspopup="dialog" disabled={pending}
+              onClick={() => setCreateOpen(true)}>
+              <FiPlus aria-hidden="true" /> Nueva finca
+            </button>
+          )}
+        </div>
+
+        {notice && <p role="status" className={s.notice}>{notice}</p>}
+        {isLoading ? <p role="status" className={s.empty}>Cargando tus fincas…</p> : error ? (
+          <div className={s.error}>
+            <p role="alert">Error al cargar fincas. {error}</p>
+            <button type="button" className={s.btnCancel} onClick={fetchFincas}>Volver a consultar</button>
+          </div>
+        ) : (
+          <section aria-label="Listado de fincas">
+            {fincas.length > 0 && (
+              <div className={s.filters}>
+                <label className={s.search}>
+                  <span className="visually-hidden">Buscar finca por nombre</span>
+                  <FiSearch aria-hidden="true" />
+                  <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+                    placeholder="Buscar finca por nombre…" />
+                </label>
+                <label className={s.sort}>
+                  <FiSliders aria-hidden="true" />
+                  <span>Ordenar por</span>
+                  <select value={order} onChange={event => setOrder(event.target.value)}>
+                    <option value="recent">Más recientes</option>
+                    <option value="name">Nombre</option>
+                    <option value="surface">Mayor superficie</option>
+                  </select>
+                </label>
+              </div>
+            )}
+            {!fincas.length ? (
+              <p className={s.empty}>{selectingSimulation
+                ? "Todavía no tenés fincas. Podés crear una desde Mis fincas."
+                : "Todavía no creaste ninguna finca. Usá Nueva finca para empezar."}</p>
+            ) : !visibleFarms.length ? (
+              <p className={s.empty} role="status">No encontramos fincas con ese nombre.</p>
+            ) : (
+              <ul className={s.farmList}>
+                {visibleFarms.map(farm => (
+                  <FarmCard key={farm.id} farm={farm} selectingSimulation={selectingSimulation} startingSimulation={startingSimulation}
+                    onEdit={setEditFarm}
+                    onDelete={item => { setFormError(null); setFincaToDelete(item); }} />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
 
-      {/* El listado mantiene los enlaces y operaciones históricas. */}
-      <section className={s.fincaList} aria-label="Listado de fincas">
-        <h2>Tus fincas</h2>
-        {fincas.length === 0 ? (
-          <p className={s.emptyText}>Todavía no creaste ninguna finca. Usá Nueva finca para empezar.</p>
-        ) : (
-          fincas.map((finca) => (
-            <div key={finca.id} className={s.fincaItem}>
-              <Link to={`/fincas/${finca.id}`} className={s.fincaLink}>
-                <div><h3>{finca.nombre_finca}</h3><span>{finca.ubicacion || "Sin ubicación"}</span></div>
-                <span>Abrir finca &rarr;</span>
-              </Link>
-              <div className={s.actions}>
-                <button type="button" aria-label={`Editar finca ${finca.nombre_finca}`}
-                  onClick={(e) => openEditModal(e, finca)} className={s.btnEdit}>Editar</button>
-                <button type="button" aria-label={`Borrar finca ${finca.nombre_finca}`}
-                  onClick={(e) => openDeleteModal(e, finca.id)} className={s.btnDelete}>Borrar</button>
-              </div>
-            </div>
-          ))
-        )}
-      </section>
-
-      {/* Formulario para crear nueva finca */}
-      <section className={s.formCard} id="new-farm-panel" hidden={!createOpen}
-        aria-labelledby="new-farm-title"
-        onKeyDown={event => {
-          if (event.key === "Escape") { event.preventDefault(); closeCreateForm(); }
-        }}>
-        <div className={s.formHead}>
-          <h2 id="new-farm-title">Nueva finca</h2>
-          <button type="button" className={s.closeFormBtn} onClick={closeCreateForm}>Cerrar formulario</button>
-        </div>
-        <p className={s.draftNote}>Podés cerrar el formulario sin perder lo escrito. Si recargás o salís de esta pantalla, se pierde.</p>
-        <form onSubmit={handleCreateFinca}>
-          <div className={s.field}>
-            <label htmlFor="nombreFinca">Nombre de la Finca (*)</label>
-            <input
-              type="text"
-              id="nombreFinca"
-              ref={nameInput}
-              value={nombreFinca}
-              onChange={(e) => setNombreFinca(e.target.value)}
-            />
-          </div>
-          <div className={s.field}>
-            <label htmlFor="ubicacion">Ubicación (Opcional)</label>
-            <input
-              type="text"
-              id="ubicacion"
-              value={ubicacion}
-              onChange={(e) => setUbicacion(e.target.value)}
-            />
-          </div>
-
-          {formError && <p role="alert" className={s.errorText}>{formError}</p>}
-
-          <button type="submit" className={s.submitBtn}>
-            Guardar Finca
+      <Modal isOpen={createOpen && !selectingSimulation} onClose={closeCreateForm}
+        title="Nueva finca" wide initialFocusRef={nameInput}
+        footer={<>
+          {formError && <p className={s.modalError} role="alert">{formError}</p>}
+          <button type="button" className={s.btnCancel} disabled={pending} onClick={closeCreateForm}>Cancelar</button>
+          <button type="submit" form="create-farm-form" className={s.primary} disabled={pending}>
+            {pending ? "Guardando…" : "Guardar Finca"}
           </button>
-        </form>
-      </section>
-
-      {/* Modal de Confirmación Borrar */}
-      <Modal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={confirmDeleteFinca}
-        title="¿Eliminar Finca?"
-        message="Estás a punto de borrar esta finca y todos sus cálculos asociados. Esta acción no se puede deshacer."
-        type="danger"
-      />
-
-      {/* Modal de Edición */}
-      <Modal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        title="Editar Finca"
-        type="edit"
-      >
-        <form onSubmit={handleUpdateFinca} className={s.editForm}>
-          <div className={s.field}>
-            <label htmlFor="edit-nombre-finca">Nombre de la Finca</label>
-            <input
-              type="text"
-              id="edit-nombre-finca"
-              value={fincaToEdit.nombre_finca}
-              onChange={(e) =>
-                setFincaToEdit({ ...fincaToEdit, nombre_finca: e.target.value })
-              }
-              required
-            />
-          </div>
-          <div className={s.field}>
-            <label htmlFor="edit-ubicacion">Ubicación</label>
-            <input
-              type="text"
-              id="edit-ubicacion"
-              value={fincaToEdit.ubicacion || ""}
-              onChange={(e) =>
-                setFincaToEdit({ ...fincaToEdit, ubicacion: e.target.value })
-              }
-            />
-          </div>
-
-          <div className={s.modalActions}>
-            <button
-              type="button"
-              onClick={() => setIsEditModalOpen(false)}
-              className={s.btnCancel}
-            >
-              Cancelar
-            </button>
-            <button type="submit" className={`${s.submitBtn} ${s.btnSave}`}>
-              Guardar Cambios
-            </button>
-          </div>
+        </>}>
+        <form id="create-farm-form" onSubmit={handleCreate}>
+          <FarmFields prefix="" nameInput={nameInput} draft={createDraft}
+            onChange={(name, value) => setCreateDraft(previous => ({ ...previous, [name]: value }))} />
         </form>
       </Modal>
+
+      <Modal isOpen={Boolean(fincaToDelete)}
+        onClose={() => closeFarmDialog(setFincaToDelete)}
+        title="¿Eliminar finca?" type="danger"
+        footer={<>
+          {formError && <p className={s.modalError} role="alert">{formError}</p>}
+          <button type="button" className={s.btnCancel} disabled={pending} onClick={() => closeFarmDialog(setFincaToDelete)}>Cancelar</button>
+          <button type="button" className={s.btnDelete} disabled={pending}
+            onClick={() => mutate(() => deleteFinca(fincaToDelete.id), () => setFincaToDelete(null), "Finca eliminada.")}>
+            {pending ? "Eliminando…" : "Eliminar"}
+          </button>
+        </>}>
+        <p>Se eliminará <strong>{fincaToDelete?.nombre_finca}</strong> junto con sus cálculos Manning. Esta acción es permanente.</p>
+      </Modal>
+
+      {editFarm && <EditFarmDialog farm={editFarm} sessionToken={sessionToken}
+        onClose={() => setEditFarm(null)} onSaved={() => {
+          setEditFarm(null);
+          setNotice("Finca actualizada.");
+          fetchFincas();
+        }} />}
     </div>
   );
 }
 
 export default function Dashboard() {
   const { token } = useContext(AuthContext);
-  // Remontar el estado local al cambiar la sesión; sin tocar el protocolo de auth.
   return <SessionDashboard key={token} sessionToken={token} />;
 }

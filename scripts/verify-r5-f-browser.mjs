@@ -45,9 +45,9 @@ async function scenario(name,options,check){
 const visible=locator=>locator.waitFor({state:"visible"});
 const paths=state=>state.calls.filter(call=>call.path.endsWith("irrigation-simulations"));
 const detailCalls=state=>state.calls.filter(call=>/irrigation-simulations\/\d+$/.test(call.path));
-const historyReady=page=>visible(page.getByRole("status").filter({hasText:"No hay más simulaciones para mostrar."}));
-async function openHistory(page,farm=7){await page.goto(origin+`/fincas/${farm}`);await visible(page.getByRole("heading",{name:"Historial de simulaciones de riego",exact:true}));}
-async function openDetail(page,id=101,farm=7){await page.goto(origin+detailsPath(id,farm));await visible(page.getByRole("article",{name:id===101?"Resultados históricos de riego V1":"Resultados de riego por surcos V2",exact:true}));}
+const historyReady=page=>visible(page.locator('section[aria-labelledby="historial-simulaciones"][aria-busy="false"]'));
+async function openHistory(page,farm=7){await page.goto(origin+`/fincas/${farm}#historial-simulaciones`);await visible(page.getByRole("heading",{name:"Riegos",exact:true}));}
+async function openDetail(page,id=101,farm=7){await page.goto(origin+detailsPath(id,farm));await visible(page.getByRole("article",{name:id===101?"Resultados históricos de riego":"Resultados de riego por surcos",exact:true}));}
 async function noOverflow(page){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
 async function shot(page,name){if(!out)return;await page.evaluate(()=>{scrollTo(0,0);return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});await page.screenshot({path:`${out}/${name}.png`,fullPage:true,animations:"disabled"});measurements.push({name,...await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth}))});}
 async function waitCalls(page,state,kind,count){for(let i=0;i<300&&(kind==="history"?paths(state):detailCalls(state)).length<count;i++)await page.waitForTimeout(10);assert.ok((kind==="history"?paths(state):detailCalls(state)).length>=count);}
@@ -71,7 +71,7 @@ try{
   await visible(page.getByRole("link",{name:"Ver cálculos Manning",exact:true}));assert.equal(detailCalls(state).length,0);await noOverflow(page);await shot(page,"historial-vacio-320");
  });
  await scenario("Mixto usa solo summary, sin DETAIL por tarjeta",{},async({page,state})=>{
-  await openHistory(page);await historyReady(page);assert.equal(await page.locator("[data-simulation]").count(),2);assert.equal(detailCalls(state).length,0);assert.equal(paths(state).length,1);
+  await openHistory(page);await historyReady(page);assert.equal(await page.locator("[data-simulation]").count(),2);assert.equal(await page.getByText("Versión del modelo",{exact:true}).count(),0);assert.equal(detailCalls(state).length,0);assert.equal(paths(state).length,1);
   assert.equal(await page.locator('[data-simulation="101"] [data-summary]').count(),0);assert.equal(await page.locator('[data-simulation="202"] [data-summary]').count(),2);
   assert.equal(new URLSearchParams(paths(state)[0].query).get("limit"),"20");
  });
@@ -88,7 +88,7 @@ try{
   pagination(state);await openHistory(page);await visible(page.getByRole("button",{name:"Página siguiente",exact:true}));state.historyStatus=500;
   await page.getByRole("button",{name:"Página siguiente",exact:true}).click();await visible(page.getByRole("alert"));assert.equal(await page.locator("[data-simulation]").count(),20);assert.equal(paths(state).length,2);
   state.historyStatus=200;await page.getByRole("button",{name:"Volver a consultar historial",exact:true}).click();await historyReady(page);assert.equal(new URLSearchParams(paths(state)[2].query).get("cursor"),cursor);
-  await page.getByRole("button",{name:"Actualizar historial",exact:true}).click();await visible(page.getByRole("button",{name:"Página siguiente",exact:true}));assert.equal(await page.locator("[data-simulation]").count(),20);assert.equal(new URLSearchParams(paths(state)[3].query).has("cursor"),false);
+  await page.getByRole("button",{name:"Actualizar historial",exact:true}).click();await visible(page.getByText("Página 1",{exact:true}));assert.equal(await page.locator("[data-simulation]").count(),20);assert.equal(new URLSearchParams(paths(state)[3].query).has("cursor"),false);
  });
  await scenario("Página siguiente con teclado devuelve el foco al historial",{},async({page,state})=>{
   pagination(state);await openHistory(page);const button=page.getByRole("button",{name:"Página siguiente",exact:true});await visible(button);await button.focus();await page.keyboard.press("Enter");await historyReady(page);
@@ -108,29 +108,29 @@ try{
   await openHistory(page);await historyReady(page);state.historyStatus=404;await page.getByRole("button",{name:"Actualizar historial",exact:true}).click();await visible(page.getByRole("alert"));assert.equal(await page.locator("[data-simulation]").count(),0);assert.match(await page.getByRole("alert").innerText(),/no está disponible/);
  });
  await scenario("Acceso directo V1, recarga, 14 magnitudes y ancho original",{},async({page,state})=>{
-  await openDetail(page);await page.reload();await visible(page.getByRole("article",{name:"Resultados históricos de riego V1",exact:true}));
+  await openDetail(page);await page.reload();await visible(page.getByRole("article",{name:"Resultados históricos de riego",exact:true}));
   const metrics=await page.locator("[data-metric]").evaluateAll(nodes=>[...new Set(nodes.map(n=>n.dataset.metric))]);assert.equal(metrics.length,14);assert.ok(!metrics.some(p=>p.startsWith("totals.")||p.includes("daysUntil")));
-  await page.getByText("Ver datos de entrada almacenados",{exact:true}).click();await visible(page.getByText("Ancho del surco (contrato V1) (m)",{exact:true}));assert.equal(await page.getByText("Cantidad de surcos (surcos)",{exact:true}).count(),0);assert.equal(paths(state).length,0);assert.equal(detailCalls(state).length,2);
+  await page.getByText("Ver datos ingresados",{exact:true}).click();await visible(page.getByText("Ancho del surco",{exact:true}));assert.equal(await page.getByText("Cantidad de surcos",{exact:true}).count(),0);assert.equal(paths(state).length,0);assert.equal(detailCalls(state).length,2);
  });
  await scenario("Historial a V2, volver con foco al historial y atrás/adelante",{},async({page,state})=>{
-  await openHistory(page);await page.getByRole("link",{name:"Ver resultado de Escenario V2 202",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados de riego por surcos V2",exact:true}));
+  await openHistory(page);await page.getByRole("link",{name:"Ver resultado de Escenario V2 202",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados de riego por surcos",exact:true}));
   assert.equal(new Set(await page.locator("[data-metric]").evaluateAll(n=>n.map(x=>x.dataset.metric))).size,19);
-  await page.reload();await visible(page.getByRole("article",{name:"Resultados de riego por surcos V2",exact:true}));
+  await page.reload();await visible(page.getByRole("article",{name:"Resultados de riego por surcos",exact:true}));
   await page.getByRole("link",{name:"Volver al historial de la finca",exact:true}).click();await historyReady(page);assert.equal(await page.locator("#historial-simulaciones").evaluate(el=>el===document.activeElement),true);
-  await page.goBack();await visible(page.getByRole("article",{name:"Resultados de riego por surcos V2",exact:true}));await page.goForward();await historyReady(page);
+  await page.goBack();await visible(page.getByRole("article",{name:"Resultados de riego por surcos",exact:true}));await page.goForward();await historyReady(page);
  });
  await scenario("Contrato desconocido no se interpreta por campos V2",{},async({page,state})=>{
-  state.details["7/202"].model.contractVersion="irrigation-contract-v99";await page.goto(origin+detailsPath(202));await visible(page.getByRole("heading",{name:"Versión contractual no soportada",exact:true}));assert.equal(await page.locator("[data-metric]").count(),0);
+  state.details["7/202"].model.contractVersion="irrigation-contract-v99";await page.goto(origin+detailsPath(202));await visible(page.getByRole("heading",{name:"Resultado no disponible",exact:true}));assert.equal(await page.locator("[data-metric]").count(),0);
   await shot(page,"version-no-soportada-1280");
  });
  await scenario("V2 leído por DETAIL conserva null y precisión",{},async({page,state})=>{
   const zero=clone(v2Fixtures.find(f=>f.id==="zero").snapshot);zero.simulation={...zero.simulation,id:303,fincaId:7};state.details["7/303"]=zero;
-  await page.goto(origin+detailsPath(303));await visible(page.getByRole("article",{name:"Resultados de riego por surcos V2",exact:true}));assert.equal(await page.getByText("No aplica",{exact:true}).count(),2);
+  await page.goto(origin+detailsPath(303));await visible(page.getByRole("article",{name:"Resultados de riego por surcos",exact:true}));assert.equal(await page.getByText("No aplica",{exact:true}).count(),2);
   await page.locator('summary[aria-label="Ver valor completo de Infiltración estimada al inicio"]').click();await visible(page.getByText("49,29503017546495 mm",{exact:true}));assert.equal(detailCalls(state).length,1);
  });
  await scenario("Summary desconocido no muestra métricas inferidas",{},async({page,state})=>{
   state.pages[7][0].items[0].model.contractVersion="irrigation-contract-v99";await openHistory(page);await historyReady(page);
-  const card=page.locator('[data-simulation="202"]');await visible(card.getByText("Versión no soportada",{exact:true}));assert.equal(await card.getByText("Lámina objetivo",{exact:true}).count(),0);assert.equal(await card.locator("[data-summary]").count(),0);assert.equal(detailCalls(state).length,0);
+  const card=page.locator('[data-simulation="202"]');await visible(card.getByText("El detalle de esta simulación histórica no está disponible.",{exact:true}));assert.equal(await card.getByText("Lámina objetivo",{exact:true}).count(),0);assert.equal(await card.locator("[data-summary]").count(),0);assert.equal(detailCalls(state).length,0);
  });
  await scenario("Detalle inválido o de otro recurso no muestra datos",{},async({page,state})=>{
   state.details["7/101"].simulation.fincaId=8;state.details["7/101"].simulation.name="Nombre ajeno no visible";await page.goto(origin+detailsPath());await visible(page.getByRole("alert"));assert.equal(await page.getByText("Nombre ajeno no visible",{exact:true}).count(),0);
@@ -146,11 +146,11 @@ try{
   });
  }
  await scenario("403 de token inválido invalida sin mostrar resultado",{},async({page,state})=>{state.detailStatus=403;state.authMessage="Token inválido o expirado.";await page.goto(origin+detailsPath());await page.waitForURL(origin+"/login");});
- await scenario("Fallo de red DETAIL solo reintenta por acción explícita",{},async({page,state})=>{state.detailNetwork=true;await page.goto(origin+detailsPath());await visible(page.getByRole("alert"));assert.equal(detailCalls(state).length,1);state.detailNetwork=false;await page.getByRole("button",{name:"Volver a consultar",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados históricos de riego V1",exact:true}));assert.equal(detailCalls(state).length,2);});
+ await scenario("Fallo de red DETAIL solo reintenta por acción explícita",{},async({page,state})=>{state.detailNetwork=true;await page.goto(origin+detailsPath());await visible(page.getByRole("alert"));assert.equal(detailCalls(state).length,1);state.detailNetwork=false;await page.getByRole("button",{name:"Volver a consultar",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados históricos de riego",exact:true}));assert.equal(detailCalls(state).length,2);});
  await scenario("Historial de otra finca descarta respuesta atrasada",{},async({page,state})=>{
   let release;state.historyGate=new Promise(r=>release=r);await openHistory(page);await waitCalls(page,state,"history",1);state.historyGate=null;
   await shot(page,"historial-cargando-1280");
-  await page.getByRole("navigation",{name:"Navegación principal"}).getByRole("link",{name:"Mis fincas",exact:true}).click();await page.getByRole("link",{name:/Otra finca.*Abrir finca/}).click();await historyReady(page);release();await page.waitForTimeout(100);
+  await page.getByRole("navigation",{name:"Navegación principal"}).getByRole("link",{name:"Mis fincas",exact:true}).click();await page.getByRole("link",{name:/Otra finca.*Ver finca/}).click();await historyReady(page);release();await page.waitForTimeout(100);
   await visible(page.getByText("Historia de otra finca",{exact:true}));assert.equal(await page.getByText("Histórico V1 101",{exact:true}).count(),0);
  });
  await scenario("Sesión nueva limpia historial antes de responder",{},async({page,state})=>{
@@ -167,16 +167,16 @@ try{
  });
  await scenario("Cambio de simulación ignora DETAIL pendiente",{},async({page,state})=>{
   await openHistory(page);let release;state.detailGate=new Promise(r=>release=r);await page.getByRole("link",{name:"Ver resultado de Histórico V1 101",exact:true}).click();await waitCalls(page,state,"detail",1);state.detailGate=null;
-  await page.getByRole("link",{name:"Volver al historial de la finca",exact:true}).click();await page.getByRole("link",{name:"Ver resultado de Escenario V2 202",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados de riego por surcos V2",exact:true}));release();await page.waitForTimeout(100);assert.equal(await page.getByRole("article",{name:"Resultados históricos de riego V1",exact:true}).count(),0);
+  await page.getByRole("link",{name:"Volver al historial de la finca",exact:true}).click();await page.getByRole("link",{name:"Ver resultado de Escenario V2 202",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados de riego por surcos",exact:true}));release();await page.waitForTimeout(100);assert.equal(await page.getByRole("article",{name:"Resultados históricos de riego",exact:true}).count(),0);
  });
  await scenario("Logout con lectura pendiente no restaura información",{},async({page,state})=>{
   let release;state.detailGate=new Promise(r=>release=r);await page.goto(origin+detailsPath());await waitCalls(page,state,"detail",1);await page.getByRole("button",{name:"Cerrar Sesión",exact:true}).click();await page.getByRole("dialog").getByRole("button",{name:"Cerrar Sesión",exact:true}).click();await page.waitForURL(origin+"/");release();await page.waitForTimeout(100);assert.equal(await page.getByText("Histórico V1 101",{exact:true}).count(),0);
  });
  for(const width of [1280,390,320])await scenario(`Historia y ambos detalles responsive ${width}`,{width},async({page,state})=>{
   await openHistory(page);await historyReady(page);await noOverflow(page);await shot(page,`historial-${width}`);
-  await page.getByRole("link",{name:"Ver resultado de Histórico V1 101",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados históricos de riego V1",exact:true}));await noOverflow(page);await shot(page,`detalle-v1-${width}`);
+  await page.getByRole("link",{name:"Ver resultado de Histórico V1 101",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados históricos de riego",exact:true}));await noOverflow(page);await shot(page,`detalle-v1-${width}`);
   assert.equal(await page.getByRole("heading",{level:1}).evaluate(el=>el===document.activeElement),true);
-  await page.getByRole("link",{name:"Volver al historial de la finca",exact:true}).click();await historyReady(page);await page.getByRole("link",{name:"Ver resultado de Escenario V2 202",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados de riego por surcos V2",exact:true}));await noOverflow(page);await shot(page,`detalle-v2-${width}`);
+  await page.getByRole("link",{name:"Volver al historial de la finca",exact:true}).click();await historyReady(page);await page.getByRole("link",{name:"Ver resultado de Escenario V2 202",exact:true}).click();await visible(page.getByRole("article",{name:"Resultados de riego por surcos",exact:true}));await noOverflow(page);await shot(page,`detalle-v2-${width}`);
   assert.equal(await page.getByRole("button",{name:/guardar|editar|eliminar|recalcular/i}).count(),0);
  });
 }finally{await browser.close();}

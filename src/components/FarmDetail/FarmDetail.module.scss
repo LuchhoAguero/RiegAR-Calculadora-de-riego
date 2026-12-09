@@ -9,18 +9,9 @@
   h2 { color: $color-primary; font-size: 1.3rem; line-height: 1.3; margin: 0 0 1rem; }
 }
 .backLink { display: inline-flex; align-items: center; min-height: 44px; color: $color-primary; text-decoration: underline; text-underline-offset: 3px; margin-bottom: 1rem; }
-.pageHead { border-bottom: 1px solid $color-line; margin-bottom: 1.5rem; padding-bottom: 1rem; p { color: $color-muted; margin: 0; } }
-.data, .simulations, .previous { @include visual-card; }
-.data, .simulations { padding: 1.5rem; }
-.data {
-  border-top: 4px solid $color-crop;
-  dl { margin: 0 0 1.5rem; }
-  dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; padding: .75rem 0; border-bottom: 1px solid $color-line; }
-  dt { color: $color-muted; }
-  dd { margin: 0; font-weight: 650; min-width: 0; }
-}
-.simulations { background: $color-water-soft; margin-top: 1.5rem; }
+.saved { @include feedback($color-crop, $color-crop-soft); display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem; font-weight: 650; svg { flex: none; } }
 .previous {
+  @include visual-card;
   background: $color-application-soft;
   margin-top: 1.5rem;
   summary { min-height: 44px; padding: 1rem 1.5rem; color: $color-primary; font-weight: 650; cursor: pointer; border-radius: $radius-md; }
@@ -28,6 +19,7 @@
 .previousContent { padding: 0 1.5rem 1.5rem; p { margin-top: 0; } }
 .eyebrow { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: $color-muted; font-weight: 650; margin-top: 0; }
 .secondary { @include button-secondary; }
+.primary { @include button-primary; }
 .loading { @include feedback($color-primary, $color-water-soft); }
 .error { @include feedback($color-error, $color-error-soft); }
-@media (max-width: 420px) { .data, .simulations { padding: 1.25rem; } .previous summary { padding-inline: 1.25rem; } .previousContent { padding: 0 1.25rem 1.25rem; } .data dl > div { flex-direction: column; } }
+@media (max-width: 420px) { .previous summary { padding-inline: 1.25rem; } .previousContent { padding: 0 1.25rem 1.25rem; } }

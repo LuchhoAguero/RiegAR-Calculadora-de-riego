@@ -1,0 +1,101 @@
+@use "../styles/_variables.scss" as *;
+@use "../styles/_mixins.scss" as *;
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
+  gap: 1rem;
+  align-items: start;
+}
+.actions { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.select {
+  display: grid;
+  gap: .35rem;
+  font-size: .9rem;
+  font-weight: 650;
+  flex: 1 1 11rem;
+  min-width: 0;
+
+  select, input {
+    width: 100%;
+    min-height: 44px;
+    padding: .5rem .65rem;
+    border: 1px solid $color-input-border;
+    border-radius: $radius-sm;
+    background: white;
+    color: $color-primary;
+    font: inherit;
+  }
+  input { min-width: 0; }
+}
+.farmList, .records { list-style: none; padding: 0; }
+.farmList { margin: 0 0 1rem; }
+.farmList li {
+  padding: .55rem .7rem;
+  border-radius: $radius-sm;
+  margin-bottom: .35rem;
+  background: $color-crop-soft;
+}
+.records {
+  display: grid;
+  gap: .55rem;
+  margin: 1rem 0 0;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding: .75rem;
+    border: 1px solid $color-line;
+    border-radius: $radius-md;
+  }
+  p { margin: .15rem 0; color: $color-muted; font-size: .9rem; }
+  .recordStatus { color: $color-crop; font-weight: 700; }
+  .recordStatus[data-status="queued"] { color: $color-primary; }
+  .recordStatus[data-status="rejected"], .recordStatus[data-status="blocked"] { color: $color-error; }
+}
+.fieldset {
+  margin: 0 0 1.15rem;
+  padding: .85rem;
+  min-width: 0;
+  border: 1px solid $color-line;
+  border-radius: $radius-md;
+  legend { padding-inline: .4rem; font-weight: 750; }
+}
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .95rem 1.25rem; }
+.help, .stepCount { color: $color-muted; font-size: .9rem; }
+.stepCount { margin: 0 0 .55rem; font-weight: 700; }
+.syncBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  margin-top: 1rem;
+  color: $color-primary;
+  font-weight: 650;
+  small { color: $color-muted; font-weight: 400; }
+}
+.review {
+  display: grid;
+  gap: .5rem;
+  margin-top: .9rem;
+  details { padding: .65rem .8rem; border: 1px solid $color-line; border-radius: $radius-sm; }
+  summary { cursor: pointer; color: $color-primary; font-weight: 650; }
+  dl { display: grid; gap: .35rem; margin: .6rem 0; }
+  dl div { display: flex; flex-wrap: wrap; gap: .25rem .75rem; justify-content: space-between; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+}
+.note { @include feedback($color-crop, $color-crop-soft); }
+.note a, .note button { display: flex; width: fit-content; margin-top: .5rem; }
+.error { @include feedback($color-error, $color-error-soft); }
+
+@media (max-width: 50rem) {
+  .layout, .fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 32rem) {
+  .actions { align-items: stretch; flex-direction: column; }
+  .select { flex-basis: auto; }
+}

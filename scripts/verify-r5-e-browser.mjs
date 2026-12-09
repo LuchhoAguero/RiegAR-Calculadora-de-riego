@@ -24,7 +24,7 @@ async function scenario(name,{width=1280,auth=true,origin=dev}={},check){
 }
 const visible=locator=>locator.waitFor({state:"visible"});
 const noOverflow=async page=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-async function open(page){await page.goto(dev+path);await visible(page.getByRole("article",{name:"Resultados de riego por surcos V2",exact:true}));}
+async function open(page){await page.goto(dev+path);await visible(page.getByRole("article",{name:"Resultados de riego por surcos",exact:true}));}
 async function choose(page,id){await page.getByLabel("Caso de demostración",{exact:true}).selectOption(id);}
 async function shot(page,name){
   if(!out)return;
@@ -45,17 +45,31 @@ try{
   });
   await scenario("19 magnitudes V2, unidades y mensajes originales",{},async page=>{
     await open(page);assert.equal(await page.getByRole("heading",{level:1}).count(),1);
-    const paths=await page.locator("[data-metric]").evaluateAll(nodes=>[...new Set(nodes.map(node=>node.dataset.metric))]);assert.deepEqual(paths.sort(),METRICS.map(m=>m.path).sort());
+    const paths=await page.locator("[data-metric]").evaluateAll(nodes=>nodes.map(node=>node.dataset.metric));assert.deepEqual(paths.sort(),METRICS.map(m=>m.path).sort());
     for(const metric of METRICS)assert.ok((await page.locator(`[data-metric="${metric.path}"]`).first().innerText()).includes(metric.unit));
     for(const item of fixtures[0].snapshot.output.diagnostics.items)await visible(page.getByText(item.message,{exact:true}));
     assert.match(await page.locator('[data-metric="totals.totalAppliedVolumeL"]').innerText(),/116\.640/);
     assert.match(await page.locator('[data-metric="totals.totalAppliedVolumeM3"]').innerText(),/116,64/);
     assert.equal(await page.getByRole("button",{name:/guardar|recalcular|eliminar/i}).count(),0);
   });
-  await scenario("Precisión completa accesible y evidencia técnica",{width:390},async page=>{
+  await scenario("Balance por surco con tres barras en la misma escala",{width:320},async page=>{
+    await open(page);
+    const balance=page.getByRole("region",{name:"Balance de agua por surco",exact:true});
+    const application=fixtures[0].snapshot.output.application;
+    const labels=["Volumen aplicado","Litros aprovechados","Litros perdidos"];
+    const keys=["appliedVolumeL","estimatedUsefulVolumeL","residualLossVolumeL"];
+    assert.deepEqual(await balance.locator("dt").allTextContents(),labels);
+    for(const key of keys){
+      const row=balance.locator(`[data-metric="application.${key}"]`);
+      const width=await row.evaluate(el=>parseFloat(el.style.getPropertyValue("--bar-width")));
+      assert.ok(Math.abs(width - application[key] / application.appliedVolumeL * 100)<1e-9);
+    }
+    await noOverflow(page);
+  });
+  await scenario("Precisión completa accesible y avisos legibles",{width:390},async page=>{
     await open(page);const summary=page.locator('summary[aria-label="Ver valor completo de Infiltración estimada al inicio"]');
     await summary.focus();await page.keyboard.press("Enter");await visible(page.getByText("49,29503017546495 mm",{exact:true}));
-    await page.getByText("Información técnica de P02",{exact:true}).click();await visible(page.getByText(/infiltratedDepthEndMm.*45/));
+    await visible(page.getByRole("heading",{name:"Lámina insuficiente al final del surco",exact:true}));assert.equal(await page.locator("[data-diagnostic] pre").count(),0);
     await noOverflow(page);await shot(page,"tecnico-390");
   });
   await scenario("Navegación de teclado, foco y select anunciado",{},async page=>{
@@ -84,17 +98,17 @@ try{
     });
   }
   await scenario("Sin diagnósticos: estado neutro, no certificación",{width:320},async page=>{
-    await open(page);await choose(page,"none");await visible(page.getByText("No se recibieron diagnósticos en estos resultados. Esto no certifica que el riego sea seguro u óptimo.",{exact:true}));
+    await open(page);await choose(page,"none");await visible(page.getByText("La simulación no generó avisos.",{exact:true}));
     assert.equal(await page.locator("[data-diagnostic]").count(),0);await noOverflow(page);await shot(page,"sin-diagnosticos-320");
   });
   await scenario("Decimales pequeños no se convierten visualmente a cero",{width:320},async page=>{
     await open(page);await choose(page,"small");const text=await page.locator('[data-metric="waterNeed.dailyCropWaterUseMmPerDay"]').innerText();assert.match(text,/1E-10/);await noOverflow(page);await shot(page,"decimales-pequenos-320");
   });
-  for(const [id,title] of [["incomplete","No se pueden presentar estos resultados"],["unsupported","Versión contractual no soportada"],["fatal","No se pueden presentar estos resultados"]]){
+  for(const [id,title] of [["incomplete","Resultado no disponible"],["unsupported","Resultado no disponible"],["fatal","Resultado no disponible"]]){
     await scenario(`Caso negativo ${id} sin magnitudes ni fallback`,{width:320},async page=>{
       await open(page);await choose(page,id);await visible(page.getByRole("heading",{name:title,exact:true}));await visible(page.getByRole("alert"));
       assert.equal(await page.locator("[data-metric]").count(),0);
-      if(id==="fatal"){await visible(page.getByRole("heading",{name:"P02 · Error",exact:true}));await contrast(page.locator('[data-severity="error"]'),"Error fatal");}
+      if(id==="fatal"){await visible(page.getByRole("heading",{name:"Lámina insuficiente al final del surco",exact:true}));await contrast(page.locator('[data-severity="error"]'),"Error fatal");}
       await noOverflow(page);await shot(page,`${id}-320`);
     });
   }

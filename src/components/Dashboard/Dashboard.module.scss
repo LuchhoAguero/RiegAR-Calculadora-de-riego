@@ -2,65 +2,363 @@
 @use "../../styles/_mixins.scss" as *;
 
 .dashboard {
-  padding-block: 2rem 3rem;
+  --farm-bg: #f4f8f5;
+  min-height: calc(100vh - 5.125rem);
+  background: radial-gradient(ellipse at bottom right, #e5f0e8 0%, transparent 38%), var(--farm-bg);
+  color: $color-text;
   line-height: 1.5;
-  h1 { @include page-heading; }
-  > p { color: $color-muted; }
-  h2 { color: $color-primary; font-size: 1.35rem; line-height: 1.3; }
 }
-.formCard {
-  @include visual-card;
-  padding: clamp(1.25rem, 3vw, 1.5rem);
-  max-width: 600px;
-  margin-top: 2rem;
-  border-top: 4px solid $color-crop;
-  background: linear-gradient(180deg, $color-crop-soft, $color-surface 110px);
-  h2 { margin-top: 0; margin-bottom: 1.5rem; }
+
+.banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(2.3rem, 3.3vw, 3.8rem) 0 clamp(3.5rem, 5vw, 5.4rem);
+  background:
+    linear-gradient(90deg, #122e3ba8 0%, #15323c75 49%, #172c2b21 88%),
+    #1e4740 url("../../assets/images/vinedos-canal.webp") center 51% / cover;
+  color: #fff;
+
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    bottom: -4.15rem;
+    left: -9%;
+    width: 118%;
+    height: 6.25rem;
+    border-radius: 48% 73% 0 0 / 64% 68% 0 0;
+    transform: rotate(-1.8deg);
+    background: var(--farm-bg);
+    pointer-events: none;
+  }
+
+  h1 {
+    margin: 0 0 .35rem;
+    color: #fff;
+    font-size: clamp(2.15rem, 3.15vw, 3.65rem);
+    line-height: 1.08;
+    font-weight: 770;
+    letter-spacing: -.038em;
+
+    &::after {
+      content: "";
+      display: block;
+      width: 2.55rem;
+      height: 3px;
+      margin-top: .68rem;
+      border-radius: 2px;
+      background: #add18e;
+    }
+  }
+
+  p { margin: 0; color: #f2faf6; font-size: clamp(.98rem, 1.25vw, 1.2rem); }
 }
-.field { @include field; }
-.submitBtn { @include button-primary; width: 100%; }
-.pageHead {
-  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
-  gap: 1rem; padding-bottom: 1.5rem; border-bottom: 1px solid $color-line;
-  p { color: $color-muted; margin: 0; }
+
+.bannerInner, .content {
+  width: min(calc(100% - 2rem), 87.5vw, 90rem);
+  margin-inline: auto;
 }
-.newFarmBtn { @include button-primary; }
-.fincaList { margin-top: 1.5rem; max-width: 900px; }
-.formCard[hidden] { display: none; }
-.formHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; h2 { margin: 0; } }
-.closeFormBtn { @include button-secondary; font-size: .9rem; }
-.draftNote { color: $color-muted; font-size: .9rem; margin-bottom: 1.25rem; }
-.emptyText { @include feedback($color-primary, $color-crop-soft); }
+
+.bannerInner {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(.75rem, 1.25vw, 1.4rem);
+  text-shadow: 0 1px 10px #0d242f99;
+}
+
+.bannerIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(2.85rem, 4.25vw, 4.25rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #4f7e32;
+  box-shadow: 0 5px 22px #17392744;
+
+  svg { width: 52%; height: 52%; }
+}
+
+.content { padding-bottom: 4rem; }
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  min-height: 6.7rem;
+  padding: .85rem 0 1.45rem;
+  border-bottom: 1px solid #dce7df;
+
+  > a, > button { margin-inline-start: auto; }
+}
+
+.metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem clamp(1rem, 2.6vw, 2.85rem);
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: .85rem;
+  }
+
+  > div + div { border-inline-start: 1px solid #dce7df; padding-inline-start: clamp(1rem, 2.6vw, 2.85rem); }
+
+  .metricIcon {
+    grid-area: 1 / 1 / span 2;
+    display: grid;
+    place-items: center;
+    width: clamp(2.5rem, 4.25vw, 4rem);
+    aspect-ratio: 1;
+    border-radius: 15px;
+    background: #e9f3ea;
+    color: $color-crop;
+
+    svg { width: 53%; height: 53%; }
+  }
+
+  dt { display: contents; }
+  .metricLabel { grid-area: 2 / 2; color: $color-muted; }
+  dd { grid-area: 1 / 2; margin: 0; color: $color-primary; font-size: clamp(1.12rem, 1.58vw, 1.5rem); font-weight: 760; }
+}
+
+.primary {
+  @include button-primary;
+  background: #237647;
+  color: #fff;
+
+  &:hover:not(:disabled) { background: #1b6039; }
+}
+
+.btnCancel, .btnView {
+  @include button-secondary;
+  border-color: #b9c9c2;
+}
+
+.btnEdit {
+  @include button-base;
+  background: #eef7ef;
+  border-color: #b9d6c5;
+  color: #216541;
+  &:hover:not(:disabled) { background: #dfefe3; }
+}
+
+.btnDelete {
+  @include button-base;
+  background: #fff6f5;
+  border-color: #e5bdba;
+  color: $color-error;
+  &:hover:not(:disabled) { background: #ffe8e5; }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .85rem;
+  margin: 1.55rem 0 1.85rem;
+}
+
+.search, .sort {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 47px;
+  min-width: 0;
+  padding-inline: .85rem;
+  border: 1px solid #bccbc3;
+  border-radius: 10px;
+  background: $color-surface;
+  color: $color-text;
+
+  &:focus-within { border-color: $color-crop; box-shadow: 0 0 0 2px #206d4945; }
+  svg { flex: none; width: 1.2rem; height: 1.2rem; }
+  input, select { color: inherit; font: inherit; min-width: 0; }
+}
+
+.search {
+  width: min(100%, 30rem);
+
+  input {
+    width: 100%;
+    min-height: 45px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}
+
+.sort {
+  white-space: nowrap;
+
+  select {
+    min-height: 45px;
+    border: 0;
+    padding-inline-end: .4rem;
+    background: transparent;
+    cursor: pointer;
+  }
+}
+
+.farmList { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+
 .fincaItem {
   @include visual-card;
-  padding: 1.25rem 1.5rem;
-  margin-bottom: 1rem;
-  display: flex; justify-content: space-between; align-items: center; gap: 1.25rem;
-  border-left: 4px solid $color-crop;
-  &:hover { border-color: $color-crop; }
-  h3 { margin: 0 0 .35rem; color: $color-primary; font-size: 1.2rem; }
-  span { color: $color-muted; font-size: .9rem; }
+  display: grid;
+  grid-template-columns: minmax(8rem, 16%) minmax(0, 1fr) auto;
+  grid-template-areas: "photo info actions";
+  align-items: center;
+  gap: clamp(1rem, 2vw, 2rem);
+  padding: clamp(.8rem, 1.2vw, 1.1rem);
+  border-radius: 17px;
+  box-shadow: 0 9px 26px #193b2a12;
 }
-.fincaLink {
-  text-decoration: none; display: flex; flex: 1; min-width: 0;
-  align-items: center; justify-content: space-between; gap: 1rem;
+
+.farmPhoto {
+  grid-area: photo;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  min-height: clamp(6.5rem, 9.5vw, 10.5rem);
+  border-radius: 11px;
+  overflow: hidden;
+  background: #d3e3d4 url("../../assets/images/vinedos-canal.webp") 47% 85% / 240% auto;
+
+  span { margin: .5rem; padding: .12rem .35rem; border-radius: 4px; background: #0e2529d9; color: #fff; font-size: .7rem; }
+}
+
+.farmInfo {
+  grid-area: info;
+  min-width: 0;
   overflow-wrap: anywhere;
-  min-height: 44px;
-  > span { color: $color-water; text-decoration: underline; text-underline-offset: 3px; }
+
+  h3 { margin: 0 0 .25rem; color: $color-primary; font-size: clamp(1.2rem, 1.55vw, 1.55rem); line-height: 1.2; }
 }
-.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.btnEdit { @include button-base; background: $color-water-soft; color: $color-water; &:hover { background: #d6eaf4; } }
-.btnDelete { @include button-base; background: $color-error-soft; color: $color-error; &:hover { background: #fbe4e4; } }
-.editForm { text-align: left; }
-.modalActions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; justify-content: center; }
-.btnCancel { @include button-secondary; }
-.btnSave { width: auto; }
-.loadingText, .errorText { max-width: 600px; margin: 2rem auto; text-align: center; }
-.loadingText { @include feedback($color-primary, $color-water-soft); }
-.errorText { @include feedback($color-error, $color-error-soft); }
-@media (max-width: 600px) {
-  .fincaItem { flex-direction: column; align-items: stretch; padding: 1.25rem; }
-  .fincaLink { flex-wrap: wrap; }
-  .actions { padding-top: .75rem; border-top: 1px solid $color-line; }
-  .loadingText, .errorText { margin-inline: 1rem; }
+
+.location {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  color: $color-muted;
+
+  svg { flex: none; color: $color-crop; }
+}
+
+.farmDetails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem 1.25rem;
+  margin: .95rem 0 0;
+
+  div { display: grid; grid-template-columns: 1.55rem 1fr; column-gap: .55rem; align-items: center; }
+  dt { display: contents; }
+  dt svg { grid-area: 1 / 1 / span 2; width: 1.3rem; height: 1.3rem; color: $color-crop; }
+  dt span { grid-area: 2 / 2; font-size: .88rem; color: $color-muted; }
+  dd { grid-area: 1 / 2; margin: 0; color: $color-primary; font-weight: 700; }
+}
+
+.actions { grid-area: actions; display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+
+.field {
+  @include field;
+
+  span, small { color: $color-muted; }
+  label span { margin-inline-start: .2rem; font-weight: 450; }
+  > span { color: $color-text; font-size: .9rem; font-weight: 650; }
+  textarea { resize: vertical; }
+}
+
+.fieldGroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    width: 100%;
+    margin: 0 0 .85rem;
+    padding: 0;
+    color: $color-primary;
+    font-weight: 750;
+  }
+
+  + .fieldGroup legend {
+    padding-top: 1rem;
+    border-top: 1px solid $color-line;
+  }
+}
+
+.fieldRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .85rem; }
+.areaHint { display: block; margin: -.75rem 0 1rem; color: $color-muted; }
+.irrigationShare {
+  margin-bottom: 1.15rem;
+  padding: .75rem;
+  border-radius: $radius-sm;
+  background: $color-crop-soft;
+  color: $color-crop;
+
+  div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+  strong { white-space: nowrap; }
+  small { color: $color-text; }
+  meter { display: block; width: 100%; height: 1rem; margin-block: .15rem; }
+}
+
+.empty { @include feedback($color-primary, $color-surface); border: 1px solid $color-line; }
+.notice { @include feedback($color-crop, $color-crop-soft); }
+.error { @include feedback($color-error, $color-error-soft); }
+.modalError { @include feedback($color-error, $color-error-soft); flex-basis: 100%; margin: 0; }
+
+@media (min-width: 760px) {
+  .formFields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    align-items: start;
+    gap: clamp(1.25rem, 3vw, 2rem);
+
+    .fieldGroup legend {
+      padding: 0 0 .6rem;
+      border: 0;
+      border-bottom: 1px solid $color-line;
+    }
+
+    .fieldGroup:first-child .fieldRow { grid-template-columns: minmax(0, 1fr); }
+    .fieldGroup > .field:last-child { margin-bottom: 0; }
+    .irrigationShare { margin-bottom: .85rem; }
+  }
+}
+
+@media (max-width: 820px) {
+  .fincaItem { grid-template-columns: minmax(6.5rem, 22%) minmax(0, 1fr); grid-template-areas: "photo info" "actions actions"; }
+  .actions { border-top: 1px solid $color-line; padding-top: .72rem; }
+}
+
+@media (max-width: 530px) {
+  .fieldRow { grid-template-columns: minmax(0, 1fr); }
+  .bannerInner, .content { width: calc(100% - 2rem); }
+  .banner { padding-bottom: 3.25rem; }
+  .toolbar { align-items: flex-start; padding-block: .65rem 1rem; }
+  .metrics { width: 100%; gap: .75rem; }
+  .metrics > div { column-gap: .45rem; }
+  .metrics > div + div { padding-inline-start: .65rem; }
+  .metricLabel { font-size: .82rem; }
+  .metrics dd { font-size: 1.02rem; }
+  .metricIcon { width: 2rem; border-radius: .55rem; }
+  .filters { margin-block: 1rem; }
+  .search, .sort { width: 100%; }
+  .sort select { flex: 1; }
+
+  .fincaItem { grid-template-columns: minmax(4.1rem, 25%) minmax(0, 1fr); gap: .7rem; }
+  .farmPhoto { align-self: stretch; min-height: 5.7rem; background-size: auto 160%; }
+  .farmPhoto span { margin: .22rem; font-size: .58rem; }
+  .actions { gap: .35rem; }
+  .actions > * { flex: 1; font-size: .85rem; padding-inline: .48rem; }
 }

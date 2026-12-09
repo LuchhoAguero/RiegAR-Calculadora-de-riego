@@ -29,6 +29,12 @@ export const METRICS = [
   { path: "diagnostics.maxNonErosiveFlowLps", label: "Caudal máximo no erosivo estimado", unit: "L/s", min: 0, positive: true },
 ];
 export const valueAt = (object, path) => path.split(".").reduce((value, key) => value?.[key], object);
+const SIMULATION_DATE = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "America/Argentina/Buenos_Aires",
+});
+export const formatSimulationDate = value => SIMULATION_DATE.format(new Date(value));
 export const record = value => value !== null && typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 export function jsonData(value, ancestors = new Set()) {
   if (value === null || ["string", "boolean"].includes(typeof value)) return true;
@@ -47,11 +53,12 @@ export function matchesShape(value, shape) {
   return record(value) && Object.entries(shape).every(([key, child]) => Object.hasOwn(value, key) && matchesShape(value[key], child));
 }
 const invalid = (code = "INVALID_SNAPSHOT", fatalItems) => ({ status: "invalid", code, ...(fatalItems ? { fatalItems } : {}) });
+const canonicalDate = value => typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && Number(value.slice(0, 4)) >= 1000 && new Date(value).toISOString() === value;
 export function isSimulationIdentity(simulation) {
   return record(simulation) && [simulation.id, simulation.fincaId].every(id => Number.isInteger(id) && id > 0 && id <= 4294967295) &&
     (simulation.name === null || (typeof simulation.name === "string" && simulation.name.trim() && [...simulation.name].length <= 255)) &&
-    typeof simulation.createdAt === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(simulation.createdAt) &&
-    Number.isFinite(Date.parse(simulation.createdAt)) && Number(simulation.createdAt.slice(0, 4)) >= 1000 && new Date(simulation.createdAt).toISOString() === simulation.createdAt;
+    canonicalDate(simulation.createdAt) && (!Object.hasOwn(simulation, "irrigatedAt") || canonicalDate(simulation.irrigatedAt));
 }
 
 export function inspectV2Snapshot(snapshot) {

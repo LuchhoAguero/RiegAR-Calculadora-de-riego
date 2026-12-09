@@ -9,5 +9,5 @@ export default function SimulationResults({ snapshot }) {
   const version = snapshot?.model?.contractVersion;
   if (version === V1_CONTRACT) return <V1Results snapshot={snapshot} />;
   if (version === V2_CONTRACT) return <V2Results snapshot={snapshot} />;
-  return <section className={s.invalid}><h1>{typeof version === "string" ? "Versión contractual no soportada" : "No se pueden presentar estos resultados"}</h1><p role="alert">No se interpretan resultados por sus campos ni por la versión activa del servidor. Los datos recibidos no identifican un contrato compatible.</p></section>;
+  return <section className={s.invalid}><h1>Resultado no disponible</h1><p role="alert">No pudimos mostrar el resultado de esta simulación.</p></section>;
 }

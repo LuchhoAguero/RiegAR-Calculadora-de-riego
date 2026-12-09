@@ -1,15 +1,24 @@
 export const SESSION_INVALIDATED = "riegar:session-invalidated";
 
 // Comprobación de UX: la firma y los permisos siempre los valida el backend.
-export function tokenExpiresAt(token) {
+function tokenClaims(token) {
   try {
     if (typeof token !== "string" || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return null;
     const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const { exp } = JSON.parse(atob(payload));
-    return typeof exp === "number" && Number.isFinite(exp) && Number.isFinite(exp * 1000) ? exp * 1000 : null;
+    return JSON.parse(atob(payload));
   } catch {
     return null;
   }
+}
+
+export function tokenExpiresAt(token) {
+  const exp = tokenClaims(token)?.exp;
+  return typeof exp === "number" && Number.isFinite(exp * 1000) ? exp * 1000 : null;
+}
+
+export function sessionOwnerId(token) {
+  const userId = tokenClaims(token)?.userId;
+  return Number.isSafeInteger(userId) && userId > 0 && userId <= 4294967295 ? userId : null;
 }
 
 export function isTokenCurrent(token, now = Date.now()) {

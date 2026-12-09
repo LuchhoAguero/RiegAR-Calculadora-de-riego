@@ -6,10 +6,10 @@ export const STEPS = [
     number("crop.cropCoefficient", "Coeficiente de cultivo (Kc)", "adimensional", 0),
     number("crop.daysWithoutIrrigation", "Días sin riego", "días", 0),
   ] },
-  { title: "Suelo", description: "Usá los datos conocidos de tu suelo; la textura no completa otros valores.", fields: [
-    { path: "soil.texture", label: "Textura del suelo", type: "text", optional: true, maxLength: 64, help: "Descripción opcional, hasta 64 caracteres." },
-    number("soil.fieldCapacityPct", "Capacidad de campo", "%", 0, true, 100, "Porcentaje gravimétrico en base seca; debe superar el punto de marchitez."),
-    number("soil.wiltingPointPct", "Punto de marchitez permanente", "%", 0, false, undefined, "Porcentaje gravimétrico en base seca."),
+  { title: "Suelo", description: "Cargá los datos de tu suelo. Podés consultar los rangos por textura para estimar la capacidad de campo y el punto de marchitez.", fields: [
+    { path: "soil.texture", label: "Textura del suelo", type: "text", optional: true, maxLength: 64, help: "Por ejemplo, franco o arenoso." },
+    number("soil.fieldCapacityPct", "Capacidad de campo", "%", 0, true, 100, "Gramos de agua por 100 g de suelo seco. Debe superar el punto de marchitez."),
+    number("soil.wiltingPointPct", "Punto de marchitez permanente", "%", 0, false, undefined, "Gramos de agua por 100 g de suelo seco."),
     number("soil.bulkDensityGcm3", "Densidad aparente", "g/cm³", 0, true),
     number("soil.rootDepthM", "Profundidad radicular", "m", 0, true),
     number("soil.depletionThresholdPct", "Umbral de agotamiento", "%", 0, true, 100),

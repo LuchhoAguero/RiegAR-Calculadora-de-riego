@@ -7,7 +7,10 @@ import {
 } from "../../services/apiService";
 import Modal from "../Modal/Modal.jsx";
 import s from "./FincaDetail.module.scss";
-import { FaTrashCan, FaPenToSquare } from "react-icons/fa6"; // Added FaPenToSquare for edit icon
+import { FaTrashCan, FaPenToSquare } from "react-icons/fa6";
+import { FiArrowLeft, FiClock, FiPlus } from "react-icons/fi";
+import PageFrame from "../PageFrame/PageFrame.jsx";
+import frame from "../PageFrame/PageFrame.module.scss";
 
 export default function FincaDetail() {
   const { id: fincaId } = useParams();
@@ -89,25 +92,15 @@ export default function FincaDetail() {
     }
   };
 
-  if (isLoading)
-    return <div className={s.loadingText}>Cargando cálculos...</div>;
-  if (error)
-    return <div className={s.errorText}>Error al cargar cálculos: {error}</div>;
-
   return (
-    <div className="container" style={{ padding: "2rem 0" }}>
-      <div className={s.header}>
-        <h1>Historial de Cálculos</h1>
-        <Link
-          to={`/finca/${fincaId}/nuevo-calculo`}
-          className={s.newCalculoBtn}
-        >
-          + Nuevo Cálculo
-        </Link>
-      </div>
+    <PageFrame title="Historial de cálculos Manning" description="Consultá los cálculos de caudal guardados en esta finca." icon={FiClock}
+      action={!isLoading && !error && <Link to={`/finca/${fincaId}/nuevo-calculo`} className={frame.primary}><FiPlus aria-hidden="true" /> Nuevo cálculo</Link>}>
+      <Link className={frame.secondary} to={`/fincas/${fincaId}#historial-simulaciones`}><FiArrowLeft aria-hidden="true" /> Volver a la finca</Link>
 
       <div className={s.calculoList}>
-        {calculos.length === 0 ? (
+        {isLoading ? <p className={s.loadingText} role="status">Cargando cálculos…</p>
+          : error ? <p className={s.errorText} role="alert">No se pudieron cargar los cálculos. {error}</p>
+          : calculos.length === 0 ? (
           <p className={s.emptyText}>
             No hay cálculos guardados para esta finca.
           </p>
@@ -115,7 +108,7 @@ export default function FincaDetail() {
           calculos.map((calculo) => (
             <div key={calculo.id} className={s.calculoItem}>
               <div className={s.itemHeader}>
-                <h3>{calculo.nombre_calculo}</h3>
+                <h2>{calculo.nombre_calculo}</h2>
 
                 <div className={s.actions}>
                   <button
@@ -181,11 +174,16 @@ export default function FincaDetail() {
         onClose={() => setIsEditModalOpen(false)}
         title="Editar Cálculo"
         type="edit"
+        footer={<>
+          <button type="button" onClick={() => setIsEditModalOpen(false)} className={s.btnCancel}>Cancelar</button>
+          <button type="submit" form="edit-manning-calculation" className={s.btnSave}>Guardar Cambios</button>
+        </>}
       >
-        <form onSubmit={handleUpdateCalculo} className={s.editForm}>
+        <form id="edit-manning-calculation" onSubmit={handleUpdateCalculo}>
           <div className={s.field}>
-            <label>Nombre del Cálculo</label>
+            <label htmlFor="edit-calculation-name">Nombre del Cálculo</label>
             <input
+              id="edit-calculation-name"
               type="text"
               value={calculoToEdit.nombre_calculo}
               onChange={(e) =>
@@ -197,21 +195,8 @@ export default function FincaDetail() {
               required
             />
           </div>
-
-          <div className={s.modalActions}>
-            <button
-              type="button"
-              onClick={() => setIsEditModalOpen(false)}
-              className={s.btnCancel}
-            >
-              Cancelar
-            </button>
-            <button type="submit" className={s.btnSave}>
-              Guardar Cambios
-            </button>
-          </div>
         </form>
       </Modal>
-    </div>
+    </PageFrame>
   );
 }

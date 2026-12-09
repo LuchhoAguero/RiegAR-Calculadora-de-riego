@@ -1,9 +1,9 @@
-import React, { useMemo, useState, useContext } from "react"; // 1. Importar useContext
+import React, { useMemo, useState, useContext } from "react";
 import { Link } from "react-router-dom";
 import s from "./Calculator.module.scss";
 import { manningQ, geometries } from "../../utils/manning.js";
 import Tooltip from "../Tooltip/Tooltip.jsx";
-import { AuthContext } from "../../context/AuthContext"; // 2. Importar AuthContext
+import { AuthContext } from "../../context/AuthContext";
 
 const roughnessPresets = [
   { label: "Hormigón alisado (0.012)", value: 0.012 },
@@ -13,8 +13,7 @@ const roughnessPresets = [
   { label: "Personalizado", value: "custom" },
 ];
 
-export default function Calculator({ onSave }) {
-  // 3. Obtener el estado de login
+export default function Calculator({ onSave, saving = false, saveError }) {
   const { isLoggedIn } = useContext(AuthContext);
 
   const [channel, setChannel] = useState("rectangular");
@@ -136,10 +135,7 @@ export default function Calculator({ onSave }) {
   };
 
   const handleSave = () => {
-    if (!nombreCalculo.trim()) {
-      alert("Por favor, ingresa un nombre para el cálculo.");
-      return;
-    }
+    if (!nombreCalculo.trim() || saving) return;
 
     const calculoData = {
       nombre_calculo: nombreCalculo,
@@ -158,278 +154,223 @@ export default function Calculator({ onSave }) {
   };
 
   return (
-    <section id="calculator" className={s.section}>
-      <div className="container">
-        {!onSave && (
-          <>
-            <h2 className={s.title}>Calculadora de Caudal</h2>
-            <p className={s.lead}>
-              Utilizá la fórmula de Manning para calcular el caudal en canales
-              de riego con diferentes geometrías y materiales.
-            </p>
-          </>
-        )}
+    <section id="calculator" aria-label="Calculadora Manning">
+      <div className={s.grid}>
+        <div className={s.card}>
+          <h2 className={s.cardTitle}>Configuración del canal</h2>
 
-        <div className={s.grid}>
-          <div className={s.card}>
-            <h3 className={s.cardTitle}>Configuración del Canal</h3>
-
-            {onSave && (
-              <label
-                className={s.field}
-                style={{
-                  borderBottom: "1px solid #eee",
-                  paddingBottom: "1rem",
-                  marginBottom: "1rem",
-                }}
-              >
-                <span style={{ color: "#2c9458", fontWeight: "bold" }}>
-                  Nombre del Cálculo (para guardar)
-                </span>
-                <input
-                  type="text"
-                  placeholder="Ej: Canal Norte - Tramo 1"
-                  value={nombreCalculo}
-                  onChange={(e) => setNombreCalculo(e.target.value)}
-                />
-              </label>
-            )}
-
+          {onSave && (
             <label className={s.field}>
-              <span>Tipo de canal</span>
-              <select
-                value={channel}
-                onChange={handleChannelChange}
-              >
-                <option value="rectangular">Rectangular</option>
-                <option value="triangular">Triangular</option>
-                <option value="trapezoidal">Trapezoidal</option>
-              </select>
+              <span>Nombre del cálculo</span>
+              <input
+                type="text"
+                placeholder="Ej: Canal Norte - Tramo 1"
+                value={nombreCalculo}
+                onChange={(e) => setNombreCalculo(e.target.value)}
+              />
             </label>
+          )}
 
+          <label className={s.field}>
+            <span>Tipo de canal</span>
+            <select
+              value={channel}
+              onChange={handleChannelChange}
+            >
+              <option value="rectangular">Rectangular</option>
+              <option value="triangular">Triangular</option>
+              <option value="trapezoidal">Trapezoidal</option>
+            </select>
+          </label>
+
+          <label className={s.field}>
+            <span>
+              Rugosidad de Manning (n){" "}
+              <Tooltip text="Este coeficiente representa la 'aspereza' del material del canal. Un valor más alto significa más fricción y menor velocidad del agua." />
+            </span>
+            <select
+              value={nPreset}
+              onChange={handleNPresetChange}
+            >
+              {roughnessPresets.map((r) => (
+                <option key={r.label} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {usingCustomN && (
             <label className={s.field}>
-              <span>
-                Rugosidad de Manning (n){" "}
-                <Tooltip text="Este coeficiente representa la 'aspereza' del material del canal. Un valor más alto significa más fricción y menor velocidad del agua." />
-              </span>
-              <select
-                value={nPreset}
-                onChange={handleNPresetChange}
-              >
-                {roughnessPresets.map((r) => (
-                  <option key={r.label} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {usingCustomN && (
-              <label className={s.field}>
-                <span>n personalizado</span>
-                <input
-                  type="number"
-                  step="0.001"
-                  name="n"
-                  value={n}
-                  onChange={handleInputChange}
-                />
-                {errors.n && <span className={s.errorText}>{errors.n}</span>}
-              </label>
-            )}
-
-            <label className={s.field}>
-              <span>
-                Pendiente S (m/m)
-                <Tooltip text="Es la inclinación longitudinal del canal. Se expresa como metros de caída vertical por cada metro de distancia horizontal (ej: 0.001)." />
-              </span>
+              <span>n personalizado</span>
               <input
                 type="number"
-                step="0.0001"
-                name="S"
-                value={S}
+                step="0.001"
+                name="n"
+                value={n}
                 onChange={handleInputChange}
               />
-              {errors.S && <span className={s.errorText}>{errors.S}</span>}
+              {errors.n && <span className={s.errorText}>{errors.n}</span>}
             </label>
+          )}
 
-            {channel !== "triangular" && (
-              <label className={s.field}>
-                <span>Ancho de fondo b (m)</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  name="b"
-                  value={b}
-                  onChange={handleInputChange}
-                />
-                {errors.b && <span className={s.errorText}>{errors.b}</span>}
-              </label>
-            )}
+          <label className={s.field}>
+            <span>
+              Pendiente S (m/m)
+              <Tooltip text="Es la inclinación longitudinal del canal. Se expresa como metros de caída vertical por cada metro de distancia horizontal (ej: 0.001)." />
+            </span>
+            <input
+              type="number"
+              step="0.0001"
+              name="S"
+              value={S}
+              onChange={handleInputChange}
+            />
+            {errors.S && <span className={s.errorText}>{errors.S}</span>}
+          </label>
 
+          {channel !== "triangular" && (
             <label className={s.field}>
-              <span>Profundidad h (m)</span>
+              <span>Ancho de fondo b (m)</span>
               <input
                 type="number"
                 step="0.01"
-                name="h"
-                value={h}
+                name="b"
+                value={b}
                 onChange={handleInputChange}
               />
-              {errors.h && <span className={s.errorText}>{errors.h}</span>}
+              {errors.b && <span className={s.errorText}>{errors.b}</span>}
             </label>
+          )}
 
-            {channel !== "rectangular" && (
-              <label className={s.field}>
-                <span>
-                  Pendiente lateral z (H:V)
-                  <Tooltip text="Relación entre la distancia horizontal (H) y vertical (V) del talud o borde del canal. Un valor de 1.5 significa 1.5m en horizontal por cada 1m en vertical." />
-                </span>
-                <input
-                  type="number"
-                  step="0.1"
-                  name="z"
-                  value={z}
-                  onChange={handleInputChange}
-                />
-                {errors.z && <span className={s.errorText}>{errors.z}</span>}
-              </label>
-            )}
+          <label className={s.field}>
+            <span>Profundidad h (m)</span>
+            <input
+              type="number"
+              step="0.01"
+              name="h"
+              value={h}
+              onChange={handleInputChange}
+            />
+            {errors.h && <span className={s.errorText}>{errors.h}</span>}
+          </label>
 
-            {hasErrors && (
-              <div className={s.warningText}>
-                Por favor, corrige los errores antes de exportar.
-              </div>
-            )}
+          {channel !== "rectangular" && (
+            <label className={s.field}>
+              <span>
+                Pendiente lateral z (H:V)
+                <Tooltip text="Relación entre la distancia horizontal (H) y vertical (V) del talud o borde del canal. Un valor de 1.5 significa 1.5m en horizontal por cada 1m en vertical." />
+              </span>
+              <input
+                type="number"
+                step="0.1"
+                name="z"
+                value={z}
+                onChange={handleInputChange}
+              />
+              {errors.z && <span className={s.errorText}>{errors.z}</span>}
+            </label>
+          )}
 
-            <div style={{ display: "flex", gap: "10px", marginTop: "1rem" }}>
+          {hasErrors && (
+            <div className={s.warningText}>
+              Revisá los datos del canal antes de continuar.
+            </div>
+          )}
+
+          <div className={s.actions}>
+            <button
+              className={s.csvBtn}
+              type="button"
+              onClick={exportCSV}
+              disabled={hasErrors}
+            >
+              Exportar CSV
+            </button>
+
+            {onSave && (
               <button
-                className={s.csvBtn}
+                className={s.saveBtn}
                 type="button"
-                onClick={exportCSV}
-                disabled={hasErrors}
+                onClick={handleSave}
+                disabled={hasErrors || !nombreCalculo.trim() || saving}
               >
-                Exportar CSV
+                {saving ? "Guardando…" : "Guardar Cálculo"}
               </button>
-
-              {onSave && (
-                <button
-                  className={s.saveBtn}
-                  type="button"
-                  onClick={handleSave}
-                  disabled={hasErrors || !nombreCalculo}
-                >
-                  Guardar Cálculo
-                </button>
-              )}
-            </div>
-
-            {/* --- 4. SECCIÓN INTELIGENTE --- */}
-            {!onSave && (
-              <div
-                style={{
-                  marginTop: "1.5rem",
-                  padding: "1rem",
-                  backgroundColor: isLoggedIn ? "#f0f9ff" : "#e6fffa", // Color distinto si está logueado
-                  border: isLoggedIn
-                    ? "1px dashed #0b2e4e"
-                    : "1px dashed #37b36b",
-                  borderRadius: "12px",
-                  textAlign: "center",
-                }}
-              >
-                <p
-                  style={{
-                    margin: "0 0 0.5rem 0",
-                    color: isLoggedIn ? "#0b2e4e" : "#2c9458",
-                    fontWeight: "600",
-                  }}
-                >
-                  {isLoggedIn
-                    ? "¿Quieres guardar este cálculo en una de tus fincas?"
-                    : "¿Quieres guardar tus cálculos y organizarlos por finca?"}
-                </p>
-                <Link
-                  to={isLoggedIn ? "/dashboard" : "/registro"}
-                  style={{
-                    display: "inline-block",
-                    textDecoration: "none",
-                    color: "white",
-                    backgroundColor: isLoggedIn ? "#0b2e4e" : "#37b36b", // Azul si logueado, Verde si no
-                    padding: "0.5rem 1rem",
-                    borderRadius: "8px",
-                    fontWeight: "bold",
-                    fontSize: "0.9rem",
-                  }}
-                >
-                  {isLoggedIn ? "Ir a Mis Fincas" : "Crear Cuenta Gratis"}
-                </Link>
-              </div>
             )}
-            {/* -------------------------------------- */}
           </div>
+          {saveError && <p className={s.saveError} role="alert">{saveError}</p>}
 
-          <div className={s.card}>
-            <h3 className={s.cardTitle}>Resultados del Cálculo</h3>
-            <div className={s.kpis}>
-              <div className={s.kpi}>
-                <div className={s.kpiLabel}>Área A (m²)</div>
-                <div className={s.kpiValue}>{(A || 0).toFixed(3)}</div>
-              </div>
-              <div className={s.kpi}>
-                <div className={s.kpiLabel}>Perímetro P (m)</div>
-                <div className={s.kpiValue}>{(P || 0).toFixed(3)}</div>
-              </div>
-              <div className={s.kpi + " " + s.kpiHighlight}>
-                <div className={s.kpiLabel}>Q (m³/s)</div>
-                <div className={s.kpiValue}>{Q.toFixed(6)}</div>
-              </div>
-              <div className={s.kpi + " " + s.kpiHighlight}>
-                <div className={s.kpiLabel}>Q (L/s)</div>
-                <div className={s.kpiValue}>{(Q * 1000).toFixed(1)}</div>
-              </div>
+          {!onSave && (
+            <div className={s.account}>
+              <p>Guardá tus cálculos Manning desde el historial de una finca.</p>
+              <Link className={s.accountLink} to={isLoggedIn ? "/fincas" : "/registro"}>
+                {isLoggedIn ? "Ir a Mis fincas" : "Crear cuenta"}
+              </Link>
             </div>
-
-            <div className={s.panel}>
-              <div className={s.panelTitle}>Fórmula de Manning:</div>
-              <div className={s.code}>Q = (1/n) × A × R^(2/3) × S^(1/2)</div>
-              <p className={s.help}>
-                Asegurate de ingresar la pendiente S como valor adimensional
-                (m/m).
-              </p>
-            </div>
-
-            <div className={s.panel}>
-              <div className={s.panelTitle}>Geometrías de Canal</div>
-              <ul className={s.geometry}>
-                <li>
-                  <b>Rectangular:</b> A = b·h ; P = b + 2·h
-                </li>
-                <li>
-                  <b>Triangular:</b> A = z·h² ; P = 2·h·√(1+z²)
-                </li>
-                <li>
-                  <b>Trapezoidal:</b> A = b·h + z·h² ; P = b + 2·h·√(1+z²)
-                </li>
-              </ul>
-            </div>
-          </div>
+          )}
         </div>
 
-        {!onSave && (
-          <div className={s.reco + " u-card"}>
-            <h3>Recomendaciones de Campo</h3>
-            <ul>
+        <div className={s.card}>
+          <h2 className={s.cardTitle}>Resultados del cálculo</h2>
+          <div className={s.kpis}>
+            <div className={s.kpi}>
+              <div className={s.kpiLabel}>Área A (m²)</div>
+              <div className={s.kpiValue}>{(A || 0).toFixed(3)}</div>
+            </div>
+            <div className={s.kpi}>
+              <div className={s.kpiLabel}>Perímetro P (m)</div>
+              <div className={s.kpiValue}>{(P || 0).toFixed(3)}</div>
+            </div>
+            <div className={s.kpi + " " + s.kpiHighlight}>
+              <div className={s.kpiLabel}>Q (m³/s)</div>
+              <div className={s.kpiValue}>{Q.toFixed(6)}</div>
+            </div>
+            <div className={s.kpi + " " + s.kpiHighlight}>
+              <div className={s.kpiLabel}>Q (L/s)</div>
+              <div className={s.kpiValue}>{(Q * 1000).toFixed(1)}</div>
+            </div>
+          </div>
+
+          <div className={s.panel}>
+            <div className={s.panelTitle}>Fórmula de Manning:</div>
+            <div className={s.code}>Q = (1/n) × A × R^(2/3) × S^(1/2)</div>
+            <p className={s.help}>
+              Asegurate de ingresar la pendiente S como valor adimensional
+              (m/m).
+            </p>
+          </div>
+
+          <div className={s.panel}>
+            <div className={s.panelTitle}>Geometrías de Canal</div>
+            <ul className={s.geometry}>
               <li>
-                Verificá la uniformidad del tramo y que el flujo sea permanente.
+                <b>Rectangular:</b> A = b·h ; P = b + 2·h
               </li>
-              <li>Medí la pendiente S con nivelación o herramientas GNSS.</li>
-              <li>Ajustá el coeficiente n según el mantenimiento del canal.</li>
-              <li>Considerá bordes libres para evitar desbordamientos.</li>
+              <li>
+                <b>Triangular:</b> A = z·h² ; P = 2·h·√(1+z²)
+              </li>
+              <li>
+                <b>Trapezoidal:</b> A = b·h + z·h² ; P = b + 2·h·√(1+z²)
+              </li>
             </ul>
           </div>
-        )}
+        </div>
       </div>
+
+      {!onSave && (
+        <div className={s.reco + " u-card"}>
+          <h2>Recomendaciones de campo</h2>
+          <ul>
+            <li>
+              Verificá la uniformidad del tramo y que el flujo sea permanente.
+            </li>
+            <li>Medí la pendiente S con nivelación o herramientas GNSS.</li>
+            <li>Ajustá el coeficiente n según el mantenimiento del canal.</li>
+            <li>Considerá bordes libres para evitar desbordamientos.</li>
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

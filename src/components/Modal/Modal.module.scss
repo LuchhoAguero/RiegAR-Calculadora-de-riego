@@ -1,125 +1,134 @@
 @use "../../styles/_variables.scss" as *;
+@use "../../styles/_mixins.scss" as *;
 
 .overlay {
+  --gutter-inline: clamp(.65rem, 3vw, 2rem);
+  --gutter-block: clamp(.65rem, 2vh, 1.5rem);
   position: fixed;
-  inset: 0; // Ocupa toda la pantalla
-  background-color: rgba(11, 46, 78, 0.6); // Fondo oscuro semitransparente
-  backdrop-filter: blur(4px); // Efecto borroso moderno
+  inset: 0;
+  padding:
+    max(var(--gutter-block), env(safe-area-inset-top))
+    max(var(--gutter-inline), env(safe-area-inset-right))
+    max(var(--gutter-block), env(safe-area-inset-bottom))
+    max(var(--gutter-inline), env(safe-area-inset-left));
+  background: rgba(11, 46, 78, .6);
+  backdrop-filter: blur(4px);
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  z-index: 1000; // Asegura que esté encima de todo
-  animation: fadeIn 0.2s ease-out;
+  z-index: 1000;
+  animation: fadeIn .18s ease-out;
 }
 
 .modalCard {
-  background: $color-surface;
-  padding: clamp(1.25rem, 5vw, 2rem);
+  --side-padding: clamp(1rem, 3.5vw, 1.75rem);
+  width: min(100%, 520px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid $color-line;
   border-radius: $radius-lg;
-  width: calc(100% - 2rem);
-  max-width: 440px;
-  max-height: 90dvh;
-  overflow-y: auto;
-  text-align: center;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  position: relative;
+  background: $color-surface;
+  box-shadow: $shadow-lg;
   line-height: 1.5;
   overflow-wrap: anywhere;
-  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideUp .22s ease-out;
+}
+
+.wide { width: min(100%, 850px); }
+
+.heading {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .9rem calc(var(--side-padding) + 2.75rem) .9rem var(--side-padding);
+  border-bottom: 1px solid $color-line;
+}
+
+.title {
+  margin: 0;
+  color: $color-primary;
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  line-height: 1.25;
 }
 
 .closeBtn {
   position: absolute;
-  top: .5rem;
-  right: .5rem;
+  inset: .35rem .35rem auto auto;
+  display: grid;
+  place-items: center;
   min-width: 44px;
   min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: $radius-sm;
   background: transparent;
-  border: none;
   color: $color-muted;
   cursor: pointer;
-  font-size: 1.2rem;
-  &:hover {
-    color: $color-text;
-  }
+
+  &:hover { background: $color-application-soft; color: $color-text; }
 }
 
-// ...
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: $radius-sm;
+  font-size: 1.15rem;
 
-.iconContainer {
-  font-size: 3rem;
-  margin-bottom: 1rem;
-
-  &.danger {
-    color: $color-error;
-  }
-  &.success {
-    color: $color-success;
-  }
-  &.edit {
-    color: $color-water;
-  }
+  &.danger { background: $color-error-soft; color: $color-error; }
+  &.success { background: $color-success-soft; color: $color-success; }
+  &.edit { background: $color-water-soft; color: $color-water; }
 }
 
-.title {
-  margin: 0 0 0.5rem 0;
-  color: $color-primary;
-  font-size: 1.5rem;
-  padding-inline: 1.5rem;
+.body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: .8rem;
+  padding: 1.05rem var(--side-padding);
+
+  > :first-child { margin-top: 0; }
+  > :last-child { margin-bottom: 0; }
 }
 
-.message {
-  color: $color-muted;
-  margin-bottom: 2rem;
-  line-height: 1.5;
-}
+.message { color: $color-muted; }
 
 .actions {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  justify-content: center;
+  justify-content: flex-end;
+  gap: .65rem;
+  padding: .8rem var(--side-padding);
+  border-top: 1px solid $color-line;
+  background: $color-surface;
+
+  > * { min-width: 0; }
 }
 
-.cancelBtn {
-  min-height: 44px;
-  max-width: 100%;
-  padding: 0.75rem 1.5rem;
-  border: 1px solid $color-primary;
-  background: transparent;
-  border-radius: 10px;
-  font-weight: 600;
-  color: $color-primary;
-  cursor: pointer;
-  &:hover {
-    background: $color-application-soft;
-  }
+.cancelBtn { @include button-secondary; }
+
+.confirmBtn { @include button-primary; }
+
+.btnDanger {
+  background: $color-error;
+  color: $color-surface;
+  &:hover:not(:disabled) { background: #7f1b1b; }
 }
 
-.confirmBtn {
-  min-height: 44px;
-  max-width: 100%;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 10px;
-  font-weight: 700;
-  color: white;
-  cursor: pointer;
-  box-shadow: $shadow-sm;
-  transition: filter 0.2s;
+@media (max-width: 530px) {
+  .actions > button { flex: 1 1 auto; }
+}
 
-  &:hover {
-    filter: brightness(0.9);
-  }
-
-  &.btnDanger {
-    background-color: $color-error;
-  }
-  &.btnSuccess {
-    background-color: $color-accent;
-    color: $color-primary;
-  }
+@media (max-height: 360px) {
+  .modalCard { overflow: auto; overscroll-behavior: contain; }
+  .body { flex: none; overflow: visible; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -127,21 +136,11 @@
 }
 
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes slideUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }

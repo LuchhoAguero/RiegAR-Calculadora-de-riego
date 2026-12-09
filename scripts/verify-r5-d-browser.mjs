@@ -98,7 +98,7 @@ try {
   await scenario("DEV: entrada desde finca seleccionada y recarga pierde borrador", {}, async ({ page }) => {
     await page.goto(dev + "/fincas/7"); await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click();
     await stepIs(page, "Cultivo"); await input(page, "crop.etoMmPerDay").fill("5");
-    await visible(page.getByText(/Si recargás o cerrás la pestaña/));
+    await visible(page.getByText(/si recargás o cerrás la pestaña/i));
     await page.reload(); await stepIs(page, "Cultivo"); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), "");
     const storage = await page.evaluate(() => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage) }));
     assert.deepEqual(storage, { local: ["token"], session: [] });
@@ -157,19 +157,19 @@ try {
     await open(page); await input(page, "crop.etoMmPerDay").fill("5");
     await page.getByRole("link", { name: "Mis fincas", exact: true }).last().click();
     await page.getByRole("button", { name: "Salir y conservar", exact: true }).click(); await pathIs(page, dev, "/fincas");
-    await page.getByRole("link", { name: /Otra finca.*Abrir finca/ }).click(); await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click();
+    await page.getByRole("link", { name: /Otra finca.*Ver finca/ }).click(); await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click();
     await visible(page.getByRole("dialog", { name: "Ya tenés un borrador de otra finca", exact: true }));
     await page.getByRole("button", { name: "Cancelar", exact: true }).click(); await pathIs(page, dev, "/fincas/8");
     await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click(); await page.getByRole("button", { name: "Volver al borrador", exact: true }).click();
     await stepIs(page, "Cultivo"); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), "5");
     await page.getByRole("link", { name: "Mis fincas", exact: true }).last().click(); await page.getByRole("button", { name: "Salir y conservar", exact: true }).click();
-    await page.getByRole("link", { name: /Otra finca.*Abrir finca/ }).click(); await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click();
+    await page.getByRole("link", { name: /Otra finca.*Ver finca/ }).click(); await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click();
     await page.getByRole("button", { name: "Descartar y comenzar aquí", exact: true }).click(); await stepIs(page, "Cultivo"); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), "");
   });
   await scenario("DEV: logout nunca bloqueado por el borrador", {}, async ({ page }) => {
     await open(page); await input(page, "crop.etoMmPerDay").fill("5");
     await page.getByRole("button", { name: "Cerrar Sesión", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Cerrar Sesión", exact: true }).click();
-    await pathIs(page, dev, "/"); assert.equal(await page.getByRole("dialog").count(), 0);
+    await pathIs(page, dev, "/"); await page.getByRole("dialog").waitFor({ state: "detached" });
     await changeSession(page); await page.goto(dev + routePath(7)); await stepIs(page, "Cultivo"); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), "");
   });
   await scenario("DEV: expiración con datos no abre bloqueo de salida", { seconds: 4 }, async ({ page }) => {
@@ -200,7 +200,7 @@ try {
     let release; state.gate = new Promise(resolve => { release = resolve; });
     await page.goto(dev + routePath(7)); await waitCalls(page, state, 1); state.gate = null;
     await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Mis fincas", exact: true }).click();
-    await page.getByRole("link", { name: /Otra finca.*Abrir finca/ }).click();
+    await page.getByRole("link", { name: /Otra finca.*Ver finca/ }).click();
     await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click(); await stepIs(page, "Cultivo");
     release(); await page.waitForTimeout(100); await visible(page.getByText("Otra finca", { exact: true }));
     assert.equal(await page.getByText("Finca ensayo", { exact: true }).count(), 0); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), "");
@@ -240,8 +240,8 @@ try {
     await scenario(`DEV: cinco pasos, revisión y reflujo ${width}`, { width }, async ({ page, state }) => {
       await open(page);
       await contrast(page.getByRole("button", { name: "Continuar", exact: true }), `Acción principal ${width}`);
-      await contrast(input(page, "crop.etoMmPerDay"), `Borde de campo ${width}`, true);
-      await contrast(page.getByRole("complementary", { name: "Disponibilidad y borrador", exact: true }), `Aviso de disponibilidad ${width}`);
+      await contrast(input(page, "crop.etoMmPerDay").locator(".."), `Borde de campo ${width}`, true);
+      await contrast(page.getByRole("complementary", { name: "Tu borrador", exact: true }), `Aviso de disponibilidad ${width}`);
       await contrast(page.getByRole("button", { name: "Paso 1 de 5: Cultivo", exact: true }), `Paso activo ${width}`);
       for (let index = 0; index < 4; index++) {
         await fillStep(page, index); await noOverflow(page); await shot(page, `paso-${index + 1}-${width}`);
@@ -253,10 +253,12 @@ try {
         assert.ok(headingBox.y >= headerBox.y + headerBox.height, "El título enfocado no queda bajo la cabecera");
       }
       await input(page, "name").fill("Escenario local de revisión"); await noOverflow(page); await shot(page, `paso-5-${width}`);
-      assert.equal(await page.getByRole("button", { name: "Calcular y guardar", exact: true }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: "Calcular y guardar", exact: true }).count(), 0);
       await page.getByRole("button", { name: "Validar preparación", exact: true }).click();
-      await visible(page.getByText("Datos revisados y preparados. No se envió ninguna solicitud ni se guardó una simulación.", { exact: true }));
+      await visible(page.getByText("Los datos están completos. Podés volver a editarlos.", { exact: true }));
       await page.getByRole("button", { name: "Corregir Cultivo", exact: true }).click(); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), "5");
+      await page.getByRole("button", { name: "Volver a revisión", exact: true }).click(); await stepIs(page, "Revisión");
+      await page.getByRole("button", { name: "Corregir Cultivo", exact: true }).click();
       await input(page, "crop.etoMmPerDay").fill(""); await page.getByRole("button", { name: "Paso 5 de 5: Revisión", exact: true }).click(); await visible(page.getByRole("alert"));
       assert.equal(await input(page, "name").inputValue(), "Escenario local de revisión");
       assert.equal(state.calls.length, 1); await noOverflow(page);

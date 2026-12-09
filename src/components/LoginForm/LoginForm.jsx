@@ -1,37 +1,46 @@
-import React, { useState, useContext } from "react";
-import { Link, useNavigate } from "react-router-dom"; // 1. Importa useNavigate
+import React, { useContext, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import s from "./LoginForm.module.scss";
-import { loginUser } from "../../services/apiService";
+import PasswordField from "../PasswordField/PasswordField.jsx";
+import s from "../RegisterForm/RegisterForm.module.scss";
+import { getAccountCapabilities, loginUser } from "../../services/apiService";
 
 export default function LoginForm() {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState(null);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   const { login } = useContext(AuthContext);
-  const navigate = useNavigate(); // 2. Inicializa el hook
+  const navigate = useNavigate();
+  const destination = useLocation().state?.from;
+
+  useEffect(() => {
+    let current = true;
+    getAccountCapabilities().then(capabilities => {
+      if (current) setPasswordRecovery(capabilities?.passwordRecovery === true);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, []);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData(previous => ({ ...previous, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isLoading) return;
     setIsLoading(true);
     setApiError(null);
 
     try {
       const data = await loginUser(formData);
 
-      // Guarda el token en el contexto
       login(data.token);
-
-      // 3. ¡Redirige al usuario al Dashboard!
-      navigate("/dashboard");
-
-      // (Quitamos la alerta, ya que la redirección es una mejor UX)
+      const pathname = destination?.pathname;
+      const isInternal = typeof pathname === "string" && /^\/(?![\/\\])/.test(pathname);
+      navigate(isInternal ? destination : "/dashboard", { replace: true });
     } catch (error) {
       setApiError(error.message);
     } finally {
@@ -49,35 +58,20 @@ export default function LoginForm() {
           name="email"
           value={formData.email}
           onChange={handleInputChange}
+          autoComplete="email"
           required
         />
       </div>
-      <div className={s.field}>
-        <label htmlFor="password">Contraseña</label>
-        <input
-          type="password"
-          id="password"
-          name="password"
-          value={formData.password}
-          onChange={handleInputChange}
-          required
-          autoComplete="current-password"
-        />
-      </div>
+      <PasswordField id="password" label="Contraseña" name="password" value={formData.password}
+        onChange={handleInputChange} autoComplete="current-password" />
+      {passwordRecovery && <Link to="/recuperar-contrasena" className={s.secondaryLink}>Olvidé mi contraseña</Link>}
       {apiError && <p role="alert" className={s.errorText}>{apiError}</p>}
       <button type="submit" className={s.submitBtn} disabled={isLoading}>
-        {isLoading ? "Ingresando..." : "Ingresar"}
+        {isLoading ? "Ingresando…" : "Ingresar"}
       </button>
-      <div
-        style={{ marginTop: "1.5rem", textAlign: "center", fontSize: "0.9rem" }}
-      >
-        <span className={s.secondaryText}>¿No tienes una cuenta? </span>
-        <Link
-          to="/registro"
-          className={s.secondaryLink}
-        >
-          Regístrate aquí
-        </Link>
+      <div className={s.formFooter}>
+        <span className={s.secondaryText}>¿Todavía no tenés cuenta?</span>
+        <Link to="/registro" className={s.secondaryLink}>Crear cuenta</Link>
       </div>
     </form>
   );

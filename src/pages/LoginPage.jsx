@@ -1,13 +1,12 @@
-// src/pages/LoginPage.jsx
 import React from "react";
+import { FiLogIn } from "react-icons/fi";
 import LoginForm from "../components/LoginForm/LoginForm.jsx";
-import s from "../components/Contact/Contact.module.scss";
+import PageFrame from "../components/PageFrame/PageFrame.jsx";
 
 export default function LoginPage() {
   return (
-    <div className={s.authContainer + " container"}>
-      <h1>Iniciar Sesión</h1>
+    <PageFrame title="Iniciar sesión" description="Accedé a tus fincas y consultá tus simulaciones guardadas." icon={FiLogIn} focused>
       <LoginForm />
-    </div>
+    </PageFrame>
   );
 }

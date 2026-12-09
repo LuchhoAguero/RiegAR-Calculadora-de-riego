@@ -8,8 +8,13 @@ import fixtures from "../src/fixtures/irrigation-v2-results.json" with { type: "
 import { STEPS } from "../src/utils/irrigationV2Form.js";
 import { UNCERTAIN_MESSAGE } from "../src/utils/irrigationSubmission.js";
 const { chromium } = await import(pathToFileURL(process.argv[2]).href);
-const browser = await chromium.launch({ executablePath: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true });
-const sandbox = "http://127.0.0.1:4175", mock = "https://riegar-v2.invalid", output = process.env.R5H_SCREENSHOTS;
+const manual = process.argv.includes("--manual");
+const browser = await chromium.launch({
+  executablePath: process.env.RIEGAR_BROWSER_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  headless: !manual,
+});
+let sandbox = "http://127.0.0.1:4175";
+const mock = "https://riegar-v2.invalid", output = process.env.R5H_SCREENSHOTS;
 if (output) await mkdir(output, { recursive: true });
 const clone = value => structuredClone(value), golden = fixtures[0].snapshot;
 const token = (seconds = 3600, userId = 1) => `e30.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + seconds, userId })).toString("base64url")}.signature`;
@@ -104,16 +109,42 @@ async function review(page) {
 const save = page => page.getByRole("button", { name: "Calcular y guardar", exact: true }).click();
 const uncertain = page => visible(page.getByRole("alert").filter({ hasText: UNCERTAIN_MESSAGE }));
 async function waitPosts(state, count = 1) { for (let i = 0; i < 200 && posts(state).length < count; i++) await new Promise(resolve => setTimeout(resolve, 10)); assert.equal(posts(state).length, count); }
-async function history(page) { await page.getByRole("link", { name: "Revisar el historial de esta finca", exact: true }).click(); await visible(page.getByRole("dialog", { name: "¿Salir de la preparación local?", exact: true })); await page.getByRole("button", { name: "Salir y conservar", exact: true }).click(); await page.waitForURL(sandbox + "/fincas/7#historial-simulaciones"); }
-async function candidate(page) { await page.locator('[data-simulation="301"] a').click(); await page.waitForURL(sandbox + "/fincas/7/simulaciones/301"); await visible(page.getByRole("heading", { name: "Comparación con el intento incierto", exact: true })); }
+async function history(page) { await page.getByRole("link", { name: "Revisar el historial de esta finca", exact: true }).click(); await visible(page.getByRole("dialog", { name: "¿Salir de la simulación?", exact: true })); await page.getByRole("button", { name: "Salir y conservar", exact: true }).click(); await page.waitForURL(sandbox + "/fincas/7#historial-simulaciones"); }
+async function candidate(page) { await page.locator('[data-simulation="301"] a').click(); await page.waitForURL(sandbox + "/fincas/7/simulaciones/301"); await visible(page.getByRole("heading", { name: "Comparar con tu último intento", exact: true })); }
 async function newSession(page) { await page.evaluate(value => { localStorage.setItem("token", value); dispatchEvent(new StorageEvent("storage", { key: "token" })); }, token(7200, 2)); }
+
+if (manual) {
+  let server;
+  try {
+    process.env.VITE_API_URL = mock;
+    process.env.VITE_RIEGAR_V2_MOCK = "true";
+    process.env.VITE_RIEGAR_REAL_V2 = "false";
+    const { createServer } = await import("vite");
+    server = await createServer({ mode: "staging", server: { host: "127.0.0.1", port: 4175 } });
+    await server.listen();
+    sandbox = server.resolvedUrls.local[0].replace(/\/$/, "");
+    const { page } = await fixture();
+    await open(page);
+    await review(page);
+    await page.getByRole("button", { name: "Paso 1 de 5: Cultivo", exact: true }).click();
+    console.log("Vista local con datos y resultados de ejemplo. El historial se conserva hasta cerrar el navegador.");
+    await new Promise(resolve => {
+      page.once("close", resolve);
+      browser.once("disconnected", resolve);
+    });
+  } finally {
+    await browser.close();
+    await server?.close();
+  }
+  process.exit(0);
+}
 
 try {
   for (const width of [1280, 390, 320]) await scenario(`MVP02: recorrido académico completo ${width}`, { width, demo: true }, async ({ page, state }) => {
     const shotStep = async name => { await noOverflow(page); await shot(page, `mvp02-${name}-${width}`); };
     const credentials = async () => {
       await page.getByLabel("Email", { exact: true }).fill("academico@example.invalid");
-      await page.getByLabel("Contraseña", { exact: true }).fill("solo-demostracion-local");
+      await page.getByLabel("Contraseña", { exact: true }).fill("Solo-demostracion-local!");
     };
     await page.goto(sandbox);
     await visible(page.getByText("Demostración académica · datos de prueba", { exact: true }));
@@ -140,7 +171,7 @@ try {
     await shotStep("revision");
     await save(page);
     await page.waitForURL(sandbox + "/fincas/7/simulaciones/301");
-    await visible(page.getByRole("article", { name: "Resultados de riego por surcos V2", exact: true }));
+    await visible(page.getByRole("article", { name: "Resultados de riego por surcos", exact: true }));
     assert.equal(new Set(await page.locator("[data-metric]").evaluateAll(nodes => nodes.map(node => node.dataset.metric))).size, 19);
     await shotStep("resultados");
     await page.getByRole("link", { name: "Volver al historial de la finca", exact: true }).click();
@@ -161,7 +192,7 @@ try {
   });
   await scenario("201 válido: payload exacto, sin modal de salida, borrador limpio y DETAIL", {}, async ({ page, state }) => {
     await open(page); await review(page); await save(page); await page.waitForURL(sandbox + "/fincas/7/simulaciones/301");
-    await visible(page.getByRole("article", { name: "Resultados de riego por surcos V2", exact: true })); await visible(page.getByRole("note").filter({ hasText: "API simulada: los registros de esta vista son de prueba." })); assert.equal(await page.getByRole("dialog").count(), 0);
+    await visible(page.getByRole("article", { name: "Resultados de riego por surcos", exact: true })); await visible(page.getByRole("note").filter({ hasText: "API simulada: los registros de esta vista son de prueba." })); assert.equal(await page.getByRole("dialog").count(), 0);
     assert.deepEqual(posts(state)[0].data, { ...golden.input, name: golden.simulation.name }); assert.equal(posts(state).length, 1); assert.equal(details(state).length, 1);
     await page.getByRole("link", { name: "Volver al historial de la finca", exact: true }).click(); await visible(page.locator('[data-simulation="301"]')); assert.equal(details(state).length, 1);
     await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click(); await visible(input(page, "crop.etoMmPerDay")); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), ""); assert.equal(posts(state).length, 1);
@@ -169,7 +200,7 @@ try {
   await scenario("Doble activación y datos congelados mientras procesa", {}, async ({ page, state }) => {
     let release; state.gate = new Promise(resolve => { release = resolve; }); await open(page); await review(page);
     await page.getByRole("button", { name: "Calcular y guardar", exact: true }).evaluate(el => { el.click(); el.click(); }); await waitPosts(state);
-    await visible(page.getByRole("region", { name: "Envío en proceso", exact: true })); assert.equal(await input(page, "name").isDisabled(), true); assert.equal(await page.getByRole("button", { name: "Paso 1 de 5: Cultivo", exact: true }).isDisabled(), true);
+    await visible(page.getByRole("region", { name: "Guardando simulación", exact: true })); assert.equal(await input(page, "name").isDisabled(), true); assert.equal(await page.getByRole("button", { name: "Paso 1 de 5: Cultivo", exact: true }).isDisabled(), true);
     release(); await page.waitForURL(sandbox + "/fincas/7/simulaciones/301"); assert.equal(posts(state).length, 1);
   });
   for (const mode of ["v1", "incomplete", "wrong-farm", "mismatch", "500", "network", "html", "200", "unknown400"]) await scenario(`Respuesta ${mode}: guardado incierto, nunca reenvío`, { mode }, async ({ page, state }) => {
@@ -192,10 +223,10 @@ try {
     await history(page); await visible(page.locator('[data-simulation="302"]')); assert.equal(details(state).length, 0); await candidate(page); await visible(page.getByText(/pueden existir simulaciones legítimas idénticas/)); assert.equal(posts(state).length, 1);
   });
   await scenario("Candidato con inputs diferentes no confirma el guardado", { mode: "500" }, async ({ page, state }) => {
-    await open(page); await review(page); await save(page); await uncertain(page); state.stored[0].input.irrigation.advanceTimeMin = 19; await history(page); await candidate(page); await visible(page.getByText("Los datos completos no coinciden. Este candidato no confirma el guardado del intento.", { exact: true })); assert.equal(posts(state).length, 1);
+    await open(page); await review(page); await save(page); await uncertain(page); state.stored[0].input.irrigation.advanceTimeMin = 19; await history(page); await candidate(page); await visible(page.getByText("Los datos de esta simulación son distintos a los de tu último intento. Seguí revisando el historial.", { exact: true })); assert.equal(posts(state).length, 1);
   });
   await scenario("400 permite corregir campo sin conversión ni reenvío implícito", { mode: "400", width: 320 }, async ({ page, state }) => {
-    await open(page); await review(page); await save(page); await visible(page.getByRole("region", { name: "Revisá los datos del envío", exact: true }));
+    await open(page); await review(page); await save(page); await visible(page.getByRole("region", { name: "Revisá los datos de la simulación", exact: true }));
     await page.getByRole("button", { name: "Cantidad de surcos: Revisá la cantidad de surcos.", exact: true }).click(); await visible(input(page, "furrow.furrowCount")); assert.equal(await input(page, "furrow.furrowCount").inputValue(), "18"); assert.equal(await input(page, "furrow.furrowCount").getAttribute("aria-invalid"), "true"); await shot(page, "error-contractual-320");
     await input(page, "furrow.furrowCount").fill("19"); assert.equal(await input(page, "furrow.furrowCount").getAttribute("aria-invalid"), "false"); assert.equal(posts(state).length, 1); await noOverflow(page);
   });
@@ -206,7 +237,7 @@ try {
     await open(page); await review(page); await save(page); await page.waitForURL(sandbox + "/login"); assert.equal(posts(state).length, 1); assert.equal(await page.getByRole("dialog").count(), 0);
   });
   for (const mode of ["403", "404"]) await scenario(`POST ${mode} mantiene mensaje de permisos y no revela ownership`, { mode }, async ({ page, state }) => {
-    await open(page); await review(page); await save(page); await visible(page.getByRole("region", { name: "No pudimos completar el envío", exact: true })); assert.ok(await page.evaluate(() => Boolean(localStorage.getItem("token")))); assert.equal(posts(state).length, 1);
+    await open(page); await review(page); await save(page); await visible(page.getByRole("region", { name: "No pudimos guardar la simulación", exact: true })); assert.ok(await page.evaluate(() => Boolean(localStorage.getItem("token")))); assert.equal(posts(state).length, 1);
   });
   for (const mode of ["success", "401"]) await scenario(`Cambio de sesión descarta respuesta atrasada ${mode}`, { mode }, async ({ page, state }) => {
     let release; state.gate = new Promise(resolve => { release = resolve; }); await open(page); await review(page); await save(page); await waitPosts(state); await newSession(page); await visible(input(page, "crop.etoMmPerDay")); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), "");
@@ -224,31 +255,31 @@ try {
   });
   await scenario("Salir durante POST conserva intento, no permite descartarlo como cancelación", {}, async ({ page, state }) => {
     let release; state.gate = new Promise(resolve => { release = resolve; }); await open(page); await review(page); await save(page); await waitPosts(state);
-    await page.getByRole("link", { name: "Detalle de finca", exact: true }).click(); await visible(page.getByRole("dialog", { name: "¿Salir de la preparación local?", exact: true })); assert.equal(await page.getByRole("button", { name: "Descartar y salir", exact: true }).isDisabled(), true); await visible(page.getByText("Salir o descartar datos locales no revierte el POST. El guardado puede completarse aunque abandones esta pantalla.", { exact: true }));
-    await page.keyboard.press("Escape"); await page.getByRole("dialog", { name: "¿Salir de la preparación local?", exact: true }).waitFor({ state: "detached" }); await history(page); await visible(page.getByRole("region", { name: "Envío en proceso", exact: true }));
+    await page.getByRole("link", { name: "Detalle de finca", exact: true }).click(); await visible(page.getByRole("dialog", { name: "¿Salir de la simulación?", exact: true })); assert.equal(await page.getByRole("button", { name: "Descartar y salir", exact: true }).isDisabled(), true); await visible(page.getByText("El guardado puede completarse aunque salgas. Revisá el historial de tu finca antes de volver a intentarlo.", { exact: true }));
+    await page.keyboard.press("Escape"); await page.getByRole("dialog", { name: "¿Salir de la simulación?", exact: true }).waitFor({ state: "detached" }); await history(page); await visible(page.getByRole("region", { name: "Guardando simulación", exact: true }));
     await page.getByRole("link", { name: "Volver a Mis fincas", exact: true }).click(); await page.getByRole("link", { name: /Otra finca/ }).click(); await page.waitForURL(sandbox + "/fincas/8"); release(); await page.waitForLoadState("networkidle"); assert.equal(await page.getByRole("region", { name: "Guardado confirmado", exact: true }).count(), 0); assert.equal(posts(state).length, 1);
   });
   await scenario("Reemplazo de finca durante POST espera, respuesta no invade otra finca", {}, async ({ page, state }) => {
     let release; state.gate = new Promise(resolve => { release = resolve; }); await open(page); await review(page); await save(page); await waitPosts(state);
     await page.getByRole("navigation", { name: "Ubicación del asistente", exact: true }).getByRole("link", { name: "Mis fincas", exact: true }).click();
-    await visible(page.getByRole("dialog", { name: "¿Salir de la preparación local?", exact: true })); await page.getByRole("button", { name: "Salir y conservar", exact: true }).click();
+    await visible(page.getByRole("dialog", { name: "¿Salir de la simulación?", exact: true })); await page.getByRole("button", { name: "Salir y conservar", exact: true }).click();
     await page.getByRole("link", { name: /Otra finca/ }).click(); await page.waitForURL(sandbox + "/fincas/8"); await page.getByRole("link", { name: "Preparar simulación (solo local)", exact: true }).click();
     await visible(page.getByRole("dialog", { name: "Ya tenés un borrador de otra finca", exact: true })); assert.equal(await page.getByRole("button", { name: "Descartar y comenzar aquí", exact: true }).isDisabled(), true);
     release(); await visible(input(page, "crop.etoMmPerDay")); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), ""); assert.equal(posts(state).length, 1); assert.ok(page.url().includes("/fincas/8/"));
   });
   await scenario("Descartar intento incierto borra solo memoria, nunca el snapshot", { mode: "500" }, async ({ page, state }) => {
-    await open(page); await review(page); await save(page); await uncertain(page); await page.getByRole("link", { name: "Detalle de finca", exact: true }).click(); await visible(page.getByRole("dialog", { name: "¿Salir de la preparación local?", exact: true })); await page.getByRole("button", { name: "Descartar y salir", exact: true }).click();
-    await visible(page.locator('[data-simulation="301"]')); assert.equal(await page.getByRole("region", { name: "Guardado incierto", exact: true }).count(), 0); assert.equal(state.stored.length, 1); assert.equal(posts(state).length, 1);
+    await open(page); await review(page); await save(page); await uncertain(page); await page.getByRole("link", { name: "Detalle de finca", exact: true }).click(); await visible(page.getByRole("dialog", { name: "¿Salir de la simulación?", exact: true })); await page.getByRole("button", { name: "Descartar y salir", exact: true }).click();
+    await visible(page.locator('[data-simulation="301"]')); assert.equal(await page.getByRole("region", { name: "Guardado sin confirmar", exact: true }).count(), 0); assert.equal(state.stored.length, 1); assert.equal(posts(state).length, 1);
   });
   await scenario("Recarga pierde seguimiento temporal sin repetir el POST", { mode: "500" }, async ({ page, state }) => {
     await open(page); await review(page); await save(page); await uncertain(page); await page.reload(); await visible(input(page, "crop.etoMmPerDay")); assert.equal(await input(page, "crop.etoMmPerDay").inputValue(), ""); assert.equal(posts(state).length, 1); assert.equal(state.stored.length, 1);
   });
   for (const width of [1280, 390, 320]) await scenario(`Recorrido, advertencia de duplicación, teclado y reflujo ${width}`, { width, mode: "500" }, async ({ page, state }) => {
-    let release; state.gate = new Promise(resolve => { release = resolve; }); await open(page); await review(page); await noOverflow(page); await shot(page, `revision-${width}`); await save(page); await waitPosts(state); await visible(page.getByRole("region", { name: "Envío en proceso", exact: true })); await noOverflow(page); await shot(page, `procesando-${width}`);
-    release(); await uncertain(page); const status = page.getByRole("region", { name: "Guardado incierto", exact: true }); assert.equal(await status.evaluate(el => el === document.activeElement), true); await checkContrast(status, `Estado de envío ${width}`); await noOverflow(page); await shot(page, `incierto-${width}`);
+    let release; state.gate = new Promise(resolve => { release = resolve; }); await open(page); await review(page); await noOverflow(page); await shot(page, `revision-${width}`); await save(page); await waitPosts(state); await visible(page.getByRole("region", { name: "Guardando simulación", exact: true })); await noOverflow(page); await shot(page, `procesando-${width}`);
+    release(); await uncertain(page); const status = page.getByRole("region", { name: "Guardado sin confirmar", exact: true }); assert.equal(await status.evaluate(el => el === document.activeElement), true); await checkContrast(status, `Estado de envío ${width}`); await noOverflow(page); await shot(page, `incierto-${width}`);
     await history(page); await candidate(page); const comparisonData = page.locator('[aria-labelledby="submission-comparison-title"] details'); await comparisonData.locator("summary").focus(); await page.keyboard.press("Enter"); await visible(comparisonData.getByText("Enviado", { exact: true }).first()); assert.equal(await comparisonData.locator("li").count(), 17); await noOverflow(page); await page.keyboard.press("Space"); assert.equal(await comparisonData.evaluate(el => el.open), false); await noOverflow(page); await shot(page, `comparacion-${width}`); await page.getByRole("link", { name: "Volver al intento incierto", exact: true }).click(); await uncertain(page);
-    const repeat = page.getByRole("button", { name: "Permitir otro envío del intento", exact: true }); await repeat.focus(); await page.keyboard.press("Enter"); const dialog = page.getByRole("dialog", { name: "¿Permitir otro envío?", exact: true }); await visible(dialog); await page.keyboard.press("Escape"); await dialog.waitFor({ state: "detached" }); assert.equal(await repeat.evaluate(el => el === document.activeElement), true); assert.equal(posts(state).length, 1);
-    await repeat.click(); await visible(dialog); if (width === 320) await shot(page, "dialogo-duplicacion-320"); await dialog.getByRole("button", { name: "Entiendo el riesgo de duplicación", exact: true }).click(); await dialog.waitFor({ state: "detached" }); assert.equal(posts(state).length, 1); await visible(page.getByRole("region", { name: "Otro envío autorizado", exact: true }));
+    const repeat = page.getByRole("button", { name: "Volver a intentar", exact: true }); await repeat.focus(); await page.keyboard.press("Enter"); const dialog = page.getByRole("dialog", { name: "¿Volver a intentar el guardado?", exact: true }); await visible(dialog); await page.keyboard.press("Escape"); await dialog.waitFor({ state: "detached" }); assert.equal(await repeat.evaluate(el => el === document.activeElement), true); assert.equal(posts(state).length, 1);
+    await repeat.click(); await visible(dialog); if (width === 320) await shot(page, "dialogo-duplicacion-320"); await dialog.getByRole("button", { name: "Habilitar otro intento", exact: true }).click(); await dialog.waitFor({ state: "detached" }); assert.equal(posts(state).length, 1); await visible(page.getByRole("region", { name: "Podés volver a intentar", exact: true }));
     state.gate = null; state.mode = "success"; await save(page); await page.waitForURL(sandbox + "/fincas/7/simulaciones/302"); await visible(page.getByRole("heading", { name: "Resultados del escenario", exact: true })); assert.equal(posts(state).length, 2); await noOverflow(page); await shot(page, `resultado-guardado-${width}`);
   });
 } finally { await browser.close(); }

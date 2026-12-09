@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "RiegAR · Gestión de riego",
+  "short_name": "RiegAR",
+  "description": "Gestioná tus fincas y evaluá la eficiencia del riego por surcos.",
+  "lang": "es-AR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f8f4",
+  "theme_color": "#0b2e4e",
+  "icons": [
+    { "src": "/icons/riegar-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/riegar-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/riegar-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

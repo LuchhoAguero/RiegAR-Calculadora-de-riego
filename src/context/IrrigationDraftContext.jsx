@@ -12,16 +12,21 @@ function SessionDraft({ children, sessionToken }) {
   const [draft, updateDraft] = useState(null), draftRef = useRef(null);
   draftRef.current = draft;
   const [submission, setSubmission] = useState({ status: "idle", attempt: null, snapshot: null, message: "", fields: {} });
-  const [availability, setAvailability] = useState({ status: realSimulationPreparation ? "loading" : "disabled", message: "La creación real permanece deshabilitada." });
+  const [availability, setAvailability] = useState({
+    status: realSimulationPreparation ? "loading" : "disabled",
+    message: realSimulationPreparation ? "Estamos preparando el simulador…" : "El guardado de simulaciones está desactivado.",
+  });
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
   useEffect(() => {
     if (!realSimulationPreparation || !isTokenCurrent(sessionToken)) return;
     let current = true;
-    setAvailability({ status: "loading", message: "Consultando la disponibilidad autenticada del simulador..." });
-    getIrrigationCreationCapability(sessionToken).then(() => {
-      if (current && localStorage.getItem("token") === sessionToken) setAvailability({ status: "enabled", message: "El servicio confirmó contrato, modelo y origen V2. El cálculo y el guardado serán reales." });
-    }).catch(error => {
-      if (current && localStorage.getItem("token") === sessionToken) setAvailability({ status: "disabled", message: error.code === "SIMULATION_CAPABILITY_MISMATCH" ? error.message : "No pudimos consultar la disponibilidad del simulador. No se envió ninguna simulación. Podés volver a consultar el servicio." });
+    setAvailability({ status: "loading", message: "Estamos preparando el simulador…" });
+    getIrrigationCreationCapability(sessionToken).then(capability => {
+      if (current && localStorage.getItem("token") === sessionToken) {
+        setAvailability({ status: "enabled", message: "", fieldSync: capability.fieldSync === true, irrigationDate: capability.irrigationDate === true, wateringLink: capability.wateringLink === true });
+      }
+    }).catch(() => {
+      if (current && localStorage.getItem("token") === sessionToken) setAvailability({ status: "disabled", message: "El guardado no está disponible en este momento." });
     });
     return () => { current = false; };
   }, [sessionToken, capabilityAttempt]);
@@ -29,20 +34,30 @@ function SessionDraft({ children, sessionToken }) {
   const controller = useRef(null);
   if (!controller.current) controller.current = createSubmissionController({
     enabled: isSimulationSandbox() || realSimulationPreparation, real: realSimulationPreparation,
-    send: async (fincaId, payload) => {
+    send: async (fincaId, payload, irrigatedAt, riegoId, sectorId) => {
       const capability = realSimulationPreparation ? await getIrrigationCreationCapability(sessionToken) : undefined;
-      return createIrrigationSimulation(fincaId, payload, capability);
+      return createIrrigationSimulation(fincaId, payload, capability, { irrigatedAt, riegoId, sectorId });
     },
     isCurrent: () => isTokenCurrent(sessionToken) && localStorage.getItem("token") === sessionToken,
     onChange: value => { setSubmission(value); if (value.status === "confirmed") updateDraft(null); },
   });
   useEffect(() => () => controller.current.dispose(), []);
   const setDraft = useCallback(update => { if (!controller.current.locked()) updateDraft(update); }, []);
-  const start = useCallback(farm => { if (controller.current.reset()) updateDraft({ fincaId: String(farm.id), farmName: farm.nombre_finca, values: emptyValues(), resolutions: {}, step: 0, reached: 0 }); }, []);
+  const start = useCallback((farm, watering = null) => {
+    if (!controller.current.reset()) return;
+    const values = emptyValues(), resolutions = {};
+    if (watering?.duracionMin > 0) {
+      const path = "irrigation.durationMin";
+      values[path] = String(watering.duracionMin);
+      resolutions[path] = { raw: values[path], kind: "decimal" };
+    }
+    updateDraft({ fincaId: String(farm.id), farmName: farm.nombre_finca, watering, values, initialValues: values, resolutions, step: 0, reached: 0 });
+  }, []);
   const discard = useCallback(() => { if (controller.current.reset()) updateDraft(null); }, []);
-  const submit = useCallback(() => {
+  const submit = useCallback(irrigatedAt => {
     const current = draftRef.current;
-    return current ? controller.current.submit(current.fincaId, current.values, current.resolutions) : Promise.resolve(false);
+    return current ? controller.current.submit(current.fincaId, current.values, current.resolutions,
+      irrigatedAt, current.watering?.id, current.sectorId || undefined) : Promise.resolve(false);
   }, []);
   const authorizeRepeat = useCallback(() => controller.current.authorizeRepeat(), []);
   const clearField = useCallback(path => controller.current.clearField(path), []);

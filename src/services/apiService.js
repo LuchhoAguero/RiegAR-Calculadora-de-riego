@@ -1,5 +1,5 @@
 import { invalidateSession } from "../context/session.js";
-import { isRealSimulationEnvironment, isSimulationSandbox } from "../utils/irrigationAvailability.js";
+import { isPersistedSimulationEnvironment, isSimulationSandbox } from "../utils/irrigationAvailability.js";
 import { isTokenCurrent } from "../context/session.js";
 import { V2_CONTRACT, V2_MODEL, V2_SOURCE } from "../utils/irrigationV2Results.js";
 
@@ -63,7 +63,9 @@ async function request(url, options, expectedStatus) {
       .map(key => [key, publicMessage(item[key])]))
   ) : undefined;
   const serverMessages = [SERVER_ERROR, "Error en el servidor.", "No se pudo enviar el correo.", "La simulación no pudo completarse con estos datos."];
-  const message = response.status >= 500 && !serverMessages.includes(body?.error) ? SERVER_ERROR : publicMessage(body?.error);
+  const message = response.status === 503 && body?.code === "EMAIL_UNAVAILABLE"
+    ? "No se pudo enviar el correo. Podés volver a intentarlo en dos minutos."
+    : response.status >= 500 && !serverMessages.includes(body?.error) ? SERVER_ERROR : publicMessage(body?.error);
   throw new ApiError(message, {
     status: response.status,
     code: typeof body?.code === "string" ? publicMessage(body.code) : undefined,
@@ -86,6 +88,97 @@ export const registerUser = async (userData) => {
   });
   return response;
 };
+
+export const verifyRegistrationEmail = (token, password) => request(`${BASE_URL}/api/verify-email`, {
+  method: "POST",
+  headers: getAuthHeaders(false),
+  body: JSON.stringify({ token, password }),
+}, 200);
+
+export const getAccountCapabilities = () => request(`${BASE_URL}/api/capabilities/account`, {
+  method: "GET",
+  headers: getAuthHeaders(false),
+});
+
+function farmManagementRequest(fincaId, path, { method = "GET", body, signal, expected, token } = {}) {
+  if (!isValidResourceId(fincaId)) throw new ApiError("El identificador de la finca no es válido.", { code: "INVALID_RESOURCE_ID" });
+  const headers = token === undefined ? getAuthHeaders(true) : { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+  return request(`${BASE_URL}/api/fincas/${fincaId}/gestion/${path}`, {
+    method, headers, signal, cache: "no-store", redirect: "error",
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  }, expected);
+}
+
+export const getFarmManagementOverview = (fincaId, signal) => farmManagementRequest(fincaId, "resumen", { signal });
+export const getFarmWaterings = (fincaId, page, { sector, desde, hasta, sectorId, sistema, fuente }, signal) => {
+  const query = new URLSearchParams({ pagina: page });
+  if (sector) query.set("sector", sector);
+  if (desde) query.set("desde", desde);
+  if (hasta) query.set("hasta", hasta);
+  if (sectorId) query.set("sectorId", sectorId);
+  if (sistema) query.set("sistema", sistema);
+  if (fuente) query.set("fuente", fuente);
+  return farmManagementRequest(fincaId, `riegos?${query}`, { signal });
+};
+export const getFarmTasks = (fincaId, page, state, signal) => {
+  const query = new URLSearchParams({ pagina: page });
+  if (state) query.set("estado", state);
+  return farmManagementRequest(fincaId, `tareas?${query}`, { signal });
+};
+
+function managementItem(collection, id, suffix = "") {
+  if (!isValidResourceId(id)) throw new ApiError("El identificador del registro no es válido.", { code: "INVALID_RESOURCE_ID" });
+  return `${collection}/${id}${suffix}`;
+}
+
+export function farmRecords(fincaId, resource, page, filters, signal) {
+  const query = new URLSearchParams({ pagina: page });
+  for (const [key, value] of Object.entries(filters ?? {})) if (value !== "" && value != null) query.set(key, value);
+  return farmManagementRequest(fincaId, `${resource}?${query}`, { signal });
+}
+
+export function saveFarmRecord(fincaId, resource, body, id, action = "") {
+  return farmManagementRequest(fincaId, id == null ? resource : managementItem(resource, id, action), {
+    method: id == null ? "POST" : "PUT", expected: id == null ? 201 : undefined, body,
+  });
+}
+
+export const getFarmResource = (fincaId, resource, signal) => farmManagementRequest(fincaId, resource, { signal });
+export const updateFarmResource = (fincaId, resource, body) => farmManagementRequest(fincaId, resource, { method: "PUT", body });
+export const searchFarmLocalities = (fincaId, name, province, department, signal) => {
+  const params = new URLSearchParams({ q: name, provincia: province });
+  if (department) params.set("departamento", department);
+  return farmManagementRequest(fincaId, `ubicacion/localidades?${params}`, { signal });
+};
+export const getFarmWeather = (fincaId, query, signal) => {
+  const params = new URLSearchParams(query).toString();
+  return farmManagementRequest(fincaId, params ? `clima?${params}` : "clima", { signal });
+};
+
+export const getFarmWatering = (fincaId, id, signal) =>
+  farmManagementRequest(fincaId, managementItem("riegos", id), { signal });
+export const createFarmWatering = (fincaId, body, token) =>
+  farmManagementRequest(fincaId, "riegos", { method: "POST", body, expected: 201, token });
+export const updateFarmWatering = (fincaId, id, body) =>
+  farmManagementRequest(fincaId, managementItem("riegos", id), { method: "PUT", body });
+export const createFarmTask = (fincaId, body) =>
+  farmManagementRequest(fincaId, "tareas", { method: "POST", body, expected: 201 });
+export const updateFarmTask = (fincaId, id, body) =>
+  farmManagementRequest(fincaId, managementItem("tareas", id), { method: "PUT", body });
+export const changeFarmTaskStatus = (fincaId, id, body) =>
+  farmManagementRequest(fincaId, managementItem("tareas", id, "/estado"), { method: "PUT", body });
+
+export const requestPasswordReset = (email) => request(`${BASE_URL}/api/forgot-password`, {
+  method: "POST",
+  headers: getAuthHeaders(false),
+  body: JSON.stringify({ email }),
+}, 202);
+
+export const resetPassword = (token, password) => request(`${BASE_URL}/api/reset-password`, {
+  method: "POST",
+  headers: getAuthHeaders(false),
+  body: JSON.stringify({ token, password }),
+}, 200);
 
 /**
  * Llama al endpoint de login en el backend.
@@ -115,7 +208,7 @@ export const getFincas = async () => {
 
 /**
  * Crea una nueva finca para el usuario logueado.
- * @param {object} fincaData - { nombre_finca, ubicacion }
+ * @param {object} fincaData - Nombre, datos de ubicación y características agrícolas.
  */
 export const createFinca = async (fincaData) => {
   const response = await request(`${BASE_URL}/api/fincas`, {
@@ -215,7 +308,7 @@ const creationDisabled = () => new ApiError("La creación de simulaciones no est
 // La comprobación autenticada se repite antes de cada intento de escritura; nunca reintenta el POST.
 export const getIrrigationCreationCapability = async sessionToken => {
   try {
-    if (!isRealSimulationEnvironment() || !currentSession(sessionToken)) throw creationDisabled();
+    if (!isPersistedSimulationEnvironment() || !currentSession(sessionToken)) throw creationDisabled();
     const capability = await request(`${BASE_URL}/api/capabilities/irrigation`, {
       method: "GET", headers: getAuthHeaders(true), redirect: "error",
     }, 200);
@@ -234,15 +327,28 @@ export const getIrrigationCreationCapability = async sessionToken => {
   }
 };
 
-export const createIrrigationSimulation = async (fincaId, payload, capability) => {
+export const createIrrigationSimulation = async (fincaId, payload, capability, { fieldRecordId, irrigatedAt, riegoId, sectorId } = {}) => {
   const url = simulationCollection(fincaId);
+  if (fieldRecordId !== undefined &&
+      (capability?.fieldSync !== true || capability.creationScope !== "owners" || !isPersistedSimulationEnvironment())) {
+    throw new ApiError("El servidor todavía no permite sincronizar registros de campo.", { code: "FIELD_SYNC_UNAVAILABLE" });
+  }
+  if (irrigatedAt !== undefined && (fieldRecordId === undefined ? capability?.irrigationDate !== true : capability?.fieldIrrigatedAt !== true)) {
+    throw new ApiError("El servidor todavía no admite la fecha del riego.", { code: "FIELD_DATE_UNAVAILABLE" });
+  }
+  if ((riegoId !== undefined || sectorId !== undefined) &&
+      (!isValidResourceId(riegoId ?? sectorId) || capability?.wateringLink !== true || capability.creationScope !== "owners")) {
+    throw new ApiError("El servicio no puede vincular la simulación con ese riego.", { code: "WATERING_LINK_UNAVAILABLE" });
+  }
   if (!isSimulationSandbox(import.meta.env)) {
     const permit = capability && creationPermits.get(capability);
-    if (!isRealSimulationEnvironment() || !permit || !currentSession(permit.token) ||
+    if (!isPersistedSimulationEnvironment() || !permit || !currentSession(permit.token) ||
         permit.origin !== globalThis.location.origin || Date.now() >= permit.expires) throw creationDisabled();
     creationPermits.delete(capability);
   }
-  return request(url, { method: "POST", headers: getAuthHeaders(true), body: JSON.stringify(payload), redirect: "error" }, 201);
+  const body = { ...payload, ...(fieldRecordId !== undefined && { fieldRecordId }), ...(irrigatedAt !== undefined && { irrigatedAt }),
+    ...(riegoId !== undefined && { riegoId: Number(riegoId) }), ...(sectorId !== undefined && { sectorId: Number(sectorId) }) };
+  return request(url, { method: "POST", headers: getAuthHeaders(true), body: JSON.stringify(body), redirect: "error" }, 201);
 };
 
 export const getIrrigationSimulationHistory = async (fincaId, { limit, cursor } = {}) => {
@@ -269,3 +375,13 @@ export const getIrrigationSimulationDetail = async (fincaId, simulationId) => {
   });
   return request(`${url}/${simulationId}`, { method: "GET", headers: getAuthHeaders(true) });
 };
+
+export const getRecentIrrigationSimulations = ({ signal } = {}) =>
+  request(`${BASE_URL}/api/irrigation-simulations/recent`, {
+    method: "GET", headers: getAuthHeaders(true), signal, cache: "no-store",
+  });
+
+export const getFarmSimulationOverview = async (fincaId, { signal } = {}) =>
+  request(`${simulationCollection(fincaId)}/overview`, {
+    method: "GET", headers: getAuthHeaders(true), signal, cache: "no-store",
+  });

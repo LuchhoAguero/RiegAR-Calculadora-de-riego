@@ -1,0 +1,135 @@
+@use "../../styles/_variables.scss" as *;
+@use "../../styles/_mixins.scss" as *;
+
+$green: $color-crop;
+
+.tableFrame {
+  min-width: 0;
+  border: 1px solid $color-line;
+  border-radius: $radius-lg;
+  background: $color-surface;
+  box-shadow: 0 3px 10px rgba(19, 51, 36, .045);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+
+  th,
+  td {
+    padding: .6rem clamp(.65rem, 1.5vw, 1.5rem);
+    border-bottom: 1px solid #e6ece8;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    background: #eff4f1;
+    font-size: .89rem;
+
+    &:first-child { border-top-left-radius: calc(#{$radius-lg} - 1px); }
+    &:last-child { border-top-right-radius: calc(#{$radius-lg} - 1px); }
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.date {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  white-space: nowrap;
+
+  svg { color: $green; }
+}
+
+.farmName {
+  font-weight: 700;
+}
+
+.mobileLabel {
+  display: none;
+}
+
+.perFurrow {
+  color: $color-muted;
+}
+.historical { margin-inline-start: .5rem; color: $color-muted; }
+.details, .unavailable {
+  margin: .3rem 0 0;
+  font-size: .85rem;
+  color: $color-muted;
+  font-weight: 400;
+}
+.details summary { cursor: pointer; }
+.details p { margin: .3rem 0; }
+.history th, .history td { vertical-align: top; }
+
+.efficiency {
+  display: inline-block;
+  min-width: 3.45rem;
+  padding: .2rem .55rem;
+  border-radius: 2rem;
+  background: #dff0e6;
+  color: #175638;
+  font-size: .9rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.resultLink {
+  @include button-secondary;
+  gap: .55rem;
+  padding-inline: .65rem;
+  border-color: #d8e5dd;
+  font-size: .9rem;
+
+  svg { flex-shrink: 0; }
+}
+
+@media (max-width: 52rem) {
+  .table {
+    display: block;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    tbody { display: block; }
+
+    tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .6rem 1rem;
+      align-items: center;
+      padding: 1rem;
+      border-bottom: 1px solid $color-line;
+    }
+
+    tr:last-child { border-bottom: 0; }
+    td { display: block; padding: 0; border: 0; }
+  }
+
+  .farmName { grid-area: 1 / 1; }
+  .date { font-size: .86rem; }
+  .table td:first-child { grid-area: 1 / 2; justify-self: end; }
+  .scenario { grid-column: 1 / -1; }
+  .mobileLabel { display: block; margin-bottom: .15rem; color: $color-muted; font-size: .85rem; }
+  .actions { width: auto; grid-column: 1 / -1; }
+  .withoutFarm .scenario { grid-area: 1 / 1; font-weight: 700; }
+  .history td:first-child { grid-area: auto; justify-self: start; }
+  .history.withoutFarm .scenario { grid-area: auto; grid-column: 1 / -1; }
+}

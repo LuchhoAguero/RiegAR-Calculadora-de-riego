@@ -1,7 +1,8 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import s from "./Footer.module.scss";
-import { IRRIGATION_MODULE_NAME, IRRIGATION_MODULE_PATH } from "../../utils/irrigationAvailability.js";
+import InstallApp from "../Pwa/InstallApp.jsx";
+import { IRRIGATION_MODULE_NAME, IRRIGATION_MODULE_PATH, realSimulationPreparation } from "../../utils/irrigationAvailability.js";
 export default function Footer() {
   return (
     <footer className={s.footer} id="contact">
@@ -14,6 +15,7 @@ export default function Footer() {
             <p>
               Gestión de fincas y herramientas de riego, en un mismo lugar.
             </p>
+            <InstallApp />
           </div>
           <div>
             <div className={s.groupTitle}>Tu espacio de trabajo</div>
@@ -25,13 +27,14 @@ export default function Footer() {
                 <Link to="/contacto">Contacto</Link>
               </li>
               <li><Link to={IRRIGATION_MODULE_PATH}>{IRRIGATION_MODULE_NAME}</Link></li>
+              <li><Link to="/guia">Guía de eficiencia de riego</Link></li>
+              {realSimulationPreparation && <li><Link to="/modo-de-campo">Modo de campo</Link></li>}
             </ul>
           </div>
           <div>
             <div className={s.groupTitle}>Herramientas anteriores</div>
             <ul>
               <li><Link to="/calculadora">Calculadora Manning</Link></li>
-              <li><Link to="/guia">Guía Manning</Link></li>
             </ul>
           </div>
           <div>

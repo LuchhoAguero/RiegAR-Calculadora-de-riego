@@ -10,7 +10,7 @@ export function createAcademicDemoDraft() {
     return [field.path, value == null ? "" : String(value)];
   }));
   return {
-    fincaId: "demo", farmName: "Escenario de demostración GV2-01", values,
+    fincaId: "demo", farmName: "Datos de ejemplo", values,
     initialValues: { ...values }, resolutions: {}, step: 0, reached: 0,
   };
 }

@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { isIP } from 'node:net'
+import buildPwa from './scripts/pwa/build-pwa.js'
 
 function verifyStagingBuild(mode) {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
@@ -27,7 +28,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
   if (command === 'build' && mode === 'staging') verifyStagingBuild(mode)
   return {
     define: { __RIEGAR_DEV_SERVER__: JSON.stringify(command === 'serve' && !isPreview) },
-    plugins: [react()],
+    plugins: [react(), buildPwa()],
     resolve: {
       alias: { '@': '/src' }
     }

@@ -1,36 +1,45 @@
-// Ajustamos la ruta porque ahora estamos un nivel más adentro
 @use "../../styles/_variables.scss" as *;
-@use "../../styles/_mixins.scss" as *;
 
-.guideContainer {
-  padding-top: 2rem;
-  padding-bottom: 3rem;
-  max-width: 800px;
-  h1,
-  h2,
-  h3 {
-    color: $color-primary;
-  }
-  .lead {
-    font-size: 1.1rem;
-    color: $color-muted;
-    margin-bottom: 2rem;
-  }
-  .formula {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    background: #f0f4f8;
-    border: 1px solid $color-border;
-    padding: 1rem;
-    border-radius: $radius-md;
-    text-align: center;
-    margin: 1rem 0;
-  }
+.formulaCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.formula {
+  padding: .75rem;
+  border: 1px solid $color-line;
+  border-radius: $radius-sm;
+  background: $color-crop-soft;
+  color: $color-crop;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  line-height: 1.6;
+}
+.parameters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  margin: 0;
 
-  .card {
-    border: 1px solid $color-border;
-    border-radius: $radius-lg;
-    padding: 1rem 1.5rem;
-    margin-top: 1.5rem;
-    background: #fff;
-  }
+  div { display: flex; align-items: baseline; gap: .6rem; min-width: 0; }
+  dt { font-weight: 750; color: $color-crop; }
+  dd { margin: 0; color: $color-muted; }
+}
+.geometries { margin-top: 1.5rem; h2 { font-size: clamp(1.2rem, 2vw, 1.5rem); } }
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+
+  article { display: flex; flex-direction: column; }
+  h3 { margin: 0; }
+  p { color: $color-muted; margin: .5rem 0 1rem; }
+}
+.diagram { margin-top: auto; svg { display: block; max-width: 100%; height: auto; } }
+
+@media (max-width: 50rem) {
+  .formulaCard, .cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 27rem) {
+  .parameters { grid-template-columns: minmax(0, 1fr); }
 }

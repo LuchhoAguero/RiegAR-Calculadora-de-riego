@@ -1,53 +1,262 @@
-@use "../../styles/_variables.scss" as *;
-@use "../../styles/_mixins.scss" as *;
-
 .hero {
-  position: relative;
-  color: $color-text;
-  padding: clamp(2rem, 4vw, 4rem) 0;
-  background: $color-bg;
+  --hero-accent: #c8e5a3;
+  color: #f7fbf8;
+  background:
+    linear-gradient(90deg, rgba(10, 29, 34, .60), rgba(10, 29, 34, .35) 43%, transparent 73%),
+    linear-gradient(0deg, rgba(8, 31, 38, .70), rgba(8, 31, 38, .15) 61%, transparent 88%),
+    #233c36 url("../../assets/images/vinedos-canal.webp") center 48% / cover;
+
+  :focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 4px;
+  }
 }
-.bg {
-  position: absolute;
-  inset: 0;
-  background: url("../../assets/images/agricultural-field-pattern.jpg") center / cover;
-  opacity: .025;
-  pointer-events: none;
+
+.layout {
+  width: min(94.4%, 100rem);
+  margin-inline: auto;
+  min-height: calc(100svh - 5.125rem);
+  padding-bottom: clamp(1.5rem, 2.4vw, 2.5rem);
+  display: flex;
+  flex-direction: column;
 }
-.grid {
-  position: relative;
-  @include grid(1, 2rem);
+
+.mainGrid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 28.5%);
   align-items: center;
-  @media (min-width: 1024px) { @include grid(2, 3rem); }
+  gap: clamp(2rem, 5.2vw, 5.5rem);
+  padding: clamp(3rem, 5vw, 5.25rem) .25rem clamp(2.5rem, 4.8vw, 5rem) clamp(.25rem, 3.35vw, 3.5rem);
 }
-.content, .logoRow { min-width: 0; }
-.logoRow { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
-.logo { width: 56px; height: 56px; border-radius: 12px; object-fit: contain; }
-.eyebrow { color: $color-crop; text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; font-weight: 700; margin: 0; }
-.title { @include heading-lg; color: $color-primary; margin: 0; max-width: 18ch; overflow-wrap: anywhere; }
-.subtitle { color: $color-muted; font-size: 1.1rem; max-width: 48ch; line-height: 1.6; margin: 0; }
-.cta { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
-.btnPrimary { @include button-primary; }
-.btnGhost { @include button-secondary; }
-.visual {
+
+.intro {
   min-width: 0;
-  padding: 10rem 1.25rem 1.25rem;
-  border-radius: $radius-lg;
-  background: linear-gradient(180deg, rgba($color-primary, .04), rgba($color-primary, .18) 25%, rgba($color-primary, .9)), url("../../assets/images/agricultural-field-pattern.jpg") center / cover;
+  text-shadow: 0 2px 16px #0b242c80;
 }
-.journey {
-  background: rgba($color-primary, .97);
-  color: $color-text-inv;
-  border-radius: $radius-md;
-  padding: 1.5rem;
-  h2 { font-size: 1.35rem; line-height: 1.3; margin: 0 0 1.5rem; }
-  ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.25rem; }
-  li { display: flex; align-items: flex-start; gap: .75rem; }
-  svg { width: 22px; height: 22px; color: $color-accent; flex-shrink: 0; }
-  strong { font-size: 1rem; }
-  p { font-size: .9rem; line-height: 1.5; margin: .35rem 0 0; }
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .63rem 1.1rem;
+  margin: 0 0 clamp(1.1rem, 1.9vw, 2rem);
+  border: 1px solid #d6ead038;
+  border-radius: 999px;
+  background: #d9eddbeb;
+  color: #173c2b;
+  font-size: clamp(.88rem, 1.35vw, 1.3rem);
+  font-weight: 650;
+  line-height: 1.3;
+  text-shadow: none;
+
+  svg { flex: none; width: 1.2em; height: 1.2em; }
 }
-@media (max-width: 420px) {
-  .visual { padding: 8rem .75rem .75rem; }
-  .journey { padding: 1.25rem; }
+
+.title {
+  margin: 0;
+  font-size: clamp(2.65rem, 4.5vw, 4.65rem);
+  font-weight: 760;
+  letter-spacing: -.055em;
+  line-height: .99;
+
+  em {
+    display: block;
+    color: var(--hero-accent);
+    font-weight: 750;
+  }
+}
+
+.titleLine { display: block; }
+
+.subtitle {
+  max-width: 39rem;
+  margin: clamp(1.05rem, 2vw, 2rem) 0 0;
+  font-size: clamp(1.03rem, 1.42vw, 1.43rem);
+  line-height: 1.41;
+  color: #f2f7f6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .8rem 1.15rem;
+  margin-top: clamp(1.3rem, 2vw, 2.15rem);
+}
+
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .72rem;
+  min-height: 3.3rem;
+  padding: .85rem clamp(1rem, 1.8vw, 1.9rem);
+  border-radius: 13px;
+  border: 1px solid transparent;
+  font-size: clamp(.96rem, 1.32vw, 1.35rem);
+  font-weight: 670;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: none;
+  transition: background-color .18s ease, border-color .18s ease;
+
+  svg { width: 1.2em; height: 1.2em; flex: none; }
+}
+
+.primary {
+  background: #356c41;
+  border-color: #8dbb8666;
+  box-shadow: 0 5px 18px #0b231f55;
+
+  &:hover { background: #265635; }
+  svg { width: .85em; }
+}
+
+.secondary {
+  border-color: #e1f1efc9;
+  background: #0e272da8;
+
+  &:hover { background: #1f444b; }
+}
+
+.features {
+  margin: 0;
+  padding: clamp(.6rem, 1.1vw, 1.2rem) clamp(1rem, 2vw, 2.2rem);
+  list-style: none;
+  background: linear-gradient(150deg, #2c4a51eb, #122e36f5 72%);
+  border: 1px solid #b5d9cb59;
+  border-radius: 22px;
+  box-shadow: 0 18px 42px #0b1d2240;
+  backdrop-filter: blur(10px);
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.8rem, 1.3vw, 1.45rem);
+  padding-block: clamp(.9rem, 1.25vw, 1.45rem);
+
+  + .feature { border-top: 1px solid #b5d9cb43; }
+
+  h2 {
+    margin: 0;
+    font-size: clamp(1.08rem, 1.47vw, 1.54rem);
+    font-weight: 720;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+  }
+
+  p {
+    margin: .35rem 0 0;
+    color: #e3efec;
+    font-size: clamp(.94rem, 1.12vw, 1.18rem);
+    line-height: 1.38;
+  }
+}
+
+.featureIcon {
+  display: grid;
+  place-items: center;
+  width: clamp(2.75rem, 4.35vw, 4.4rem);
+  aspect-ratio: 1;
+  border: 1px solid #a5cab350;
+  border-radius: 16px;
+  background: #14343359;
+  color: var(--hero-accent);
+
+  svg { width: 55%; height: 55%; }
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) repeat(3, minmax(0, 1fr));
+  gap: clamp(.65rem, 2.3vw, 2.4rem);
+  align-items: center;
+  padding: clamp(.9rem, 1.75vw, 1.9rem);
+  border: 1px solid #b5d9cb55;
+  border-radius: 22px;
+  background: linear-gradient(120deg, #102d3bf0, #173a42f0);
+  box-shadow: 0 15px 35px #0a262835;
+  backdrop-filter: blur(10px);
+}
+
+.shortcutsIntro {
+  margin: 0;
+  padding: .1rem clamp(.55rem, 1.4vw, 1.35rem);
+  border-left: 3px solid #aacf8a;
+  border-right: 1px solid #b5d9cb55;
+  font-size: clamp(.9rem, 1.32vw, 1.35rem);
+  line-height: 1.28;
+
+  strong {
+    font-weight: 680;
+    color: var(--hero-accent);
+  }
+}
+
+.shortcut {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(.45rem, 1.4vw, 1.4rem);
+  min-height: clamp(3.3rem, 5.6vw, 6rem);
+  padding: .65rem clamp(.55rem, 1.4vw, 1.5rem);
+  border: 1px solid #b5d9cb65;
+  border-radius: 15px;
+  background: #bedcce12;
+  font-size: clamp(.93rem, 1.35vw, 1.4rem);
+  font-weight: 680;
+  transition: background-color .18s ease, border-color .18s ease;
+
+  &:hover {
+    border-color: #d1ead0bd;
+    background: #bedcce2b;
+  }
+}
+
+.shortcutIcon {
+  width: clamp(1.4rem, 2.35vw, 2.45rem);
+  height: auto;
+  color: var(--hero-accent);
+}
+
+.arrow {
+  width: clamp(1rem, 1.7vw, 1.8rem);
+  height: auto;
+}
+
+@media (max-width: 940px) {
+  .mainGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, .75fr);
+    gap: 1.5rem;
+    padding-inline: .5rem;
+  }
+
+  .shortcuts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shortcutsIntro { grid-column: 1 / -1; border-right: 0; }
+}
+
+@media (max-width: 720px) {
+  .hero {
+    background:
+      linear-gradient(180deg, #0c252b7a 0%, #0c252bd1 48%, #0c252bef 100%),
+      #233c36 url("../../assets/images/vinedos-canal.webp") 53% top / cover;
+  }
+
+  .layout { width: min(calc(100% - 2rem), 36rem); }
+  .mainGrid { grid-template-columns: 1fr; padding: 2.75rem 0 1.5rem; }
+  .intro { padding-bottom: .5rem; }
+  .features, .shortcuts { border-radius: 17px; }
+}
+
+@media (max-width: 475px) {
+  .title { font-size: clamp(2.3rem, 9.25vw, 2.7rem); }
+  .actions { display: grid; }
+  .shortcuts { grid-template-columns: 1fr; }
+  .shortcut { padding-inline: .8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary, .secondary, .shortcut { transition: none; }
 }

@@ -2,7 +2,7 @@ import test, { beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { fileURLToPath } from "node:url";
-import { ACADEMIC_API_ORIGIN, ACADEMIC_APP_ORIGIN, isRealSimulationEnvironment } from "../src/utils/irrigationAvailability.js";
+import { ACADEMIC_API_ORIGIN, ACADEMIC_APP_ORIGIN, LOCAL_API_ORIGIN, LOCAL_APP_ORIGIN, isLocalSimulationEnvironment, isRealSimulationEnvironment } from "../src/utils/irrigationAvailability.js";
 import { V2_CONTRACT, V2_MODEL, V2_SOURCE } from "../src/utils/irrigationV2Results.js";
 import { createSubmissionController } from "../src/utils/irrigationSubmission.js";
 import fixtures from "../src/fixtures/irrigation-v2-results.json" with { type: "json" };
@@ -39,6 +39,19 @@ test("REAL opt-in exige modo, build, bandera y ambos orígenes exactos", () => {
   for (const origin of [undefined, "http://localhost:5173", ACADEMIC_APP_ORIGIN + "/", "https://foreign.invalid"]) assert.equal(isRealSimulationEnvironment(env, origin ?? ""), false);
 });
 
+test("El guardado local exige el servidor DEV, el opt-in y los orígenes de loopback", () => {
+  const local = { MODE: "development", DEV: true, PROD: false, VITE_API_URL: LOCAL_API_ORIGIN, VITE_RIEGAR_LOCAL_V2: "true" };
+  assert.equal(LOCAL_APP_ORIGIN, "http://localhost:5174");
+  assert.equal(isLocalSimulationEnvironment(local, LOCAL_APP_ORIGIN, true), true);
+  assert.equal(isLocalSimulationEnvironment(local, "http://127.0.0.1:5174", true), false);
+  assert.equal(isLocalSimulationEnvironment(local, LOCAL_APP_ORIGIN, false), false);
+  assert.equal(isLocalSimulationEnvironment(local, ACADEMIC_APP_ORIGIN, true), false);
+  for (const changes of [{ MODE: "staging" }, { DEV: false }, { PROD: true },
+    { VITE_API_URL: ACADEMIC_API_ORIGIN }, { VITE_RIEGAR_LOCAL_V2: undefined }, { VITE_RIEGAR_V2_MOCK: "true" }]) {
+    assert.equal(isLocalSimulationEnvironment({ ...local, ...changes }, LOCAL_APP_ORIGIN, true), false);
+  }
+});
+
 test("REAL ningún POST sin capacidad autenticada emitida por este cliente", async () => {
   for (const permit of [undefined, capability(), {}, "true"]) await assert.rejects(api.createIrrigationSimulation(7, snapshot().input, permit), { code: "SIMULATION_CREATION_DISABLED" });
   assert.equal(calls.length, 0);
@@ -57,6 +70,23 @@ test("REAL capacidad válida: GET autenticado y un único POST contractual sin s
   assert.deepEqual(JSON.parse(calls[1].options.body), before); assert.deepEqual(payload, before);
   await assert.rejects(api.createIrrigationSimulation(7, payload, permit), { code: "SIMULATION_CREATION_DISABLED" });
   assert.equal(calls.length, 2, "La capacidad es de un solo uso");
+});
+
+test("the regular simulation only sends the irrigation date when the API supports it", async () => {
+  const irrigatedAt = "2026-12-08T11:30:00.000Z";
+  const payload = snapshot().input;
+  const oldPermit = await api.getIrrigationCreationCapability(currentToken);
+  await assert.rejects(api.createIrrigationSimulation(7, payload, oldPermit, { irrigatedAt }), { code: "FIELD_DATE_UNAVAILABLE" });
+  assert.deepEqual(calls.map(call => call.options.method), ["GET"]);
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return options.method === "GET"
+      ? Response.json({ ...capability(), irrigationDate: true })
+      : Response.json(snapshot(), { status: 201 });
+  };
+  const permit = await api.getIrrigationCreationCapability(currentToken);
+  await api.createIrrigationSimulation(7, payload, permit, { irrigatedAt });
+  assert.deepEqual(JSON.parse(calls.at(-1).options.body), { ...payload, irrigatedAt });
 });
 
 test("REAL piloto limitado utiliza el mismo permiso efímero y emite un solo POST", async () => {
@@ -123,14 +153,14 @@ for (const failure of ["200", "500", "network", "invalid-json"]) test(`REAL POST
 test("REAL un fallo de capacidad acredita ausencia de POST, no un guardado incierto", async () => {
   const controller = createSubmissionController({ enabled: true, real: true, isCurrent: () => true, onChange: () => {}, send: async () => { throw { code: "NETWORK_ERROR", phase: "capability" }; } });
   const draft = createAcademicDemoDraft(); await controller.submit(7, draft.values, draft.resolutions);
-  assert.equal(controller.getState().status, "denied"); assert.match(controller.getState().message, /No se envió/);
+  assert.equal(controller.getState().status, "denied"); assert.match(controller.getState().message, /Tu borrador sigue disponible/);
 });
 
 test("REAL confirmación usa snapshot verificado y textos de servicio real", async () => {
   const controller = createSubmissionController({ enabled: true, real: true, isCurrent: () => true, onChange: () => {}, send: async () => snapshot() });
   const draft = createAcademicDemoDraft(); await controller.submit(7, draft.values, draft.resolutions);
   assert.equal(controller.getState().status, "confirmed");
-  assert.match(controller.getState().message, /HTTP 201/); assert.doesNotMatch(controller.getState().message, /simulada/);
+  assert.match(controller.getState().message, /historial de tu finca/); assert.doesNotMatch(controller.getState().message, /simulada/);
 });
 
 test("a definitive pilot quota conflict preserves history and blocks repeat across farms in the session", async () => {
@@ -142,7 +172,7 @@ test("a definitive pilot quota conflict preserves history and blocks repeat acro
   const draft = createAcademicDemoDraft();
   assert.equal(await controller.submit(7, draft.values, draft.resolutions), false);
   assert.equal(controller.getState().status, "pilot-spent");
-  assert.match(controller.getState().message, /único guardado del piloto/);
+  assert.match(controller.getState().message, /Tu cuenta ya guardó la simulación disponible/);
   assert.match(controller.getState().message, /historial/);
   assert.equal(controller.authorizeRepeat(), false);
   assert.equal(controller.reset(), true);

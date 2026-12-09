@@ -1,47 +1,41 @@
-// src/components/NuevoCalculo/NuevoCalculo.jsx
-import React, { useState } from "react"; // Importar useState
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useRef, useState } from "react";
+import { Link, useParams, useNavigate } from "react-router-dom";
+import { FiArrowLeft, FiDroplet } from "react-icons/fi";
 import Calculator from "../Calculator/Calculator.jsx";
 import { saveCalculo } from "../../services/apiService.js";
-import Modal from "../Modal/Modal.jsx"; // Importar Modal
+import Modal from "../Modal/Modal.jsx";
+import PageFrame from "../PageFrame/PageFrame.jsx";
+import frame from "../PageFrame/PageFrame.module.scss";
 
 export default function NuevoCalculo() {
   const { id: fincaId } = useParams();
   const navigate = useNavigate();
-
-  // Estado para el modal de éxito
+  const history = `/finca/${fincaId}`;
+  const pending = useRef(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSaveCalculo = async (calculoData) => {
+  async function save(values) {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setError("");
     try {
-      await saveCalculo(fincaId, calculoData);
-      // En lugar de alert, mostramos el modal
+      await saveCalculo(fincaId, values);
       setShowSuccessModal(true);
-    } catch (error) {
-      alert("Error al guardar: " + error.message);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      pending.current = false;
+      setSaving(false);
     }
-  };
+  }
 
-  // Función para cerrar el modal y navegar
-  const handleCloseSuccess = () => {
-    setShowSuccessModal(false);
-    navigate(`/finca/${fincaId}`);
-  };
-
-  return (
-    <div className="container" style={{ padding: "2rem 0" }}>
-      <h1>Nuevo Cálculo</h1>
-      <Calculator onSave={handleSaveCalculo} />
-
-      {/* Modal de Éxito */}
-      <Modal
-        isOpen={showSuccessModal}
-        onClose={handleCloseSuccess}
-        // No pasamos onConfirm, así solo muestra el botón de "Entendido/Aceptar"
-        title="¡Guardado!"
-        message="El cálculo se ha registrado exitosamente en tu finca."
-        type="success"
-      />
-    </div>
-  );
+  return <PageFrame title="Nuevo cálculo Manning" description="Estimá el caudal y guardá el resultado en el historial de esta finca." icon={FiDroplet}
+    action={<Link className={frame.secondary} to={history}><FiArrowLeft aria-hidden="true" /> Volver a los cálculos</Link>}>
+    <Calculator onSave={save} saving={saving} saveError={error} />
+    <Modal isOpen={showSuccessModal} onClose={() => navigate(history)}
+      title="¡Guardado!" message="El cálculo quedó guardado en tu finca." type="success" />
+  </PageFrame>;
 }

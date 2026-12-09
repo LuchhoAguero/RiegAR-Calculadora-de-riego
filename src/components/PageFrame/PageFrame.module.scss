@@ -1,0 +1,130 @@
+@use "../../styles/_variables.scss" as *;
+@use "../../styles/_mixins.scss" as *;
+
+$canvas: #f3f8f4;
+
+.page {
+  min-height: 65vh;
+  color: $color-primary;
+  background: radial-gradient(ellipse at 92% 115%, #e0efe3, transparent 52%), $canvas;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  background:
+    linear-gradient(95deg, #123a2a, rgba(16, 57, 40, .92) 39%, rgba(16, 57, 40, .55) 67%, rgba(16, 57, 40, .16)),
+    url("../../assets/images/vinedos-canal.webp") center 48% / cover;
+
+  &::after {
+    position: absolute;
+    z-index: -1;
+    inset: auto -12% -2.35rem;
+    height: 3.2rem;
+    border-radius: 52% 46% 0 0;
+    background: $canvas;
+    content: "";
+  }
+}
+
+.heroInner,
+.body {
+  width: min(calc(100% - 2rem), 77rem);
+  margin-inline: auto;
+}
+
+.heroInner {
+  display: flex;
+  align-items: center;
+  gap: clamp(.75rem, 2vw, 1.45rem);
+  min-height: 11rem;
+  padding-block: 1.55rem 2.2rem;
+}
+
+.heroIcon,
+.cardIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: $radius-md;
+}
+
+.heroIcon {
+  width: clamp(2.65rem, 5vw, 4.15rem);
+  height: clamp(2.65rem, 5vw, 4.15rem);
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: rgba(186, 228, 171, .19);
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+}
+
+.heroText {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: clamp(.65rem, 1.8vw, 1.35rem);
+  border-inline-start: 3px solid #91cc8e;
+  overflow-wrap: anywhere;
+
+  h1 { margin: 0; color: inherit; font-size: clamp(1.65rem, 3vw, 2.55rem); line-height: 1.11; }
+  p { max-width: 43rem; margin: .4rem 0 0; color: #f3faf3; line-height: 1.45; }
+}
+
+.heroAction { flex: none; }
+
+.body,
+.focusedBody { padding-block: 1rem 3rem; }
+
+.focusedBody {
+  width: min(calc(100% - 2rem), 30rem);
+  margin-inline: auto;
+}
+
+.card {
+  @include visual-card;
+  padding: clamp(1rem, 2.7vw, 1.65rem);
+  border-radius: $radius-lg;
+  overflow-wrap: anywhere;
+
+  h2 { margin: 0 0 .9rem; font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.2; }
+  p { line-height: 1.5; }
+}
+
+.cardHeading {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+
+.cardIcon {
+  width: 2.55rem;
+  height: 2.55rem;
+  background: $color-crop-soft;
+  color: $color-crop;
+  font-size: 1.25rem;
+}
+
+.primary {
+  @include button-primary;
+  background: $color-crop;
+  color: white;
+
+  &:hover:not(:disabled) { background: #18583a; color: white; }
+}
+
+.secondary {
+  @include button-secondary;
+  border-color: #adcbba;
+
+  &:hover:not(:disabled) { background: $color-crop-soft; }
+}
+
+.primary svg,
+.secondary svg { flex: none; }
+
+@media (max-width: 37rem) {
+  .heroInner { flex-wrap: wrap; min-height: 9.5rem; }
+  .heroText { flex-basis: calc(100% - 4rem); }
+  .heroAction { width: 100%; }
+  .heroAction a { width: 100%; }
+}

@@ -6,7 +6,7 @@ export const V1_CONTRACT = "irrigation-contract-v1";
 export const V1_MODEL = "irrigation-estimation-v1";
 export const V1_SOURCE = "42592487e6e07deb1b25a073d74086a09c1bb19cb38411aafc31d28ea64d2127";
 // Definiciones compartidas, nunca conversión de inputs o snapshots entre versiones.
-export const V1_INPUT_FIELDS = FIELDS.filter(field => !["name", "furrow.furrowCount"].includes(field.path)).map(field => field.path === "furrow.furrowSpacingM" ? { ...field, path: "furrow.widthM", label: "Ancho del surco (contrato V1)" } : field);
+export const V1_INPUT_FIELDS = FIELDS.filter(field => !["name", "furrow.furrowCount"].includes(field.path)).map(field => field.path === "furrow.furrowSpacingM" ? { ...field, path: "furrow.widthM", label: "Ancho del surco" } : field);
 export const V1_METRICS = METRICS.filter(metric => !metric.nullable && !metric.path.startsWith("totals.") && metric.path !== "waterNeed.dailyCropWaterUseMmPerDay");
 
 export function inspectV1Snapshot(snapshot) {

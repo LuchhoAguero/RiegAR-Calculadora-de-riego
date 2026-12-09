@@ -1,12 +1,9 @@
 import React from "react";
 import Contact from "../components/Contact/Contact.jsx";
+import { LOCAL_API_ORIGIN } from "../utils/irrigationAvailability.js";
 
 export default function ContactPage() {
-  if (import.meta.env.MODE === "staging") {
-    return <section className="container">
-      <h1>Contacto</h1>
-      <p>El envío de mensajes está deshabilitado en este entorno de demostración.</p>
-    </section>;
-  }
-  return <Contact />;
+  const { MODE, VITE_API_URL } = import.meta.env;
+  const showForm = MODE !== "staging" && ![LOCAL_API_ORIGIN, "http://127.0.0.1:4380"].includes(VITE_API_URL);
+  return <Contact showForm={showForm} />;
 }

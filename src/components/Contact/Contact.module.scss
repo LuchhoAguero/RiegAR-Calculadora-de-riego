@@ -1,43 +1,45 @@
 @use "../../styles/_variables.scss" as *;
 @use "../../styles/_mixins.scss" as *;
 
-.contactContainer {
-  padding-block: 2rem 3rem;
-  max-width: 960px;
-  line-height: 1.6;
-  h1 { @include page-heading; }
-  .lead { font-size: 1.1rem; color: $color-muted; margin-bottom: 2rem; }
-}
-.authContainer {
-  @include visual-card;
-  max-width: 520px;
-  width: calc(100% - 2rem);
-  margin-block: 2rem 3rem;
-  padding: clamp(1.25rem, 4vw, 2rem);
-  border-top: 4px solid $color-crop;
-  line-height: 1.5;
-  h1 { @include page-heading; margin-bottom: 1.75rem; }
-}
 .grid {
-  @include grid(1, 1.5rem);
-  @media (min-width: 768px) { @include grid(2, 2rem); align-items: start; }
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  align-items: start;
+  gap: clamp(1rem, 2.5vw, 1.75rem);
 }
-.info {
-  @include visual-card;
-  background: $color-soil-soft;
-  padding: 1.5rem;
-  overflow-wrap: anywhere;
-  h3 { color: $color-soil; margin-top: 0; }
-  ul { list-style: none; padding: 0; li { margin-bottom: .75rem; } }
+
+.channels {
+  display: grid;
+  gap: .85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+  li + li { padding-top: .85rem; border-top: 1px solid $color-line; }
+  a { display: inline-block; padding-block: .2rem; color: $color-crop; font-weight: 700; text-decoration: underline; text-underline-offset: .17em; }
 }
-.form {
-  @include visual-card;
-  padding: 1.5rem;
-  border-top: 4px solid $color-water;
-  h3 { color: $color-primary; margin-top: 0; }
-  [role="status"]:not(:empty) { @include feedback($color-primary, $color-water-soft); }
-  [role="alert"] { @include feedback($color-error, $color-error-soft); }
+
+.label { display: block; color: $color-muted; font-size: .89rem; }
+.note { color: $color-muted; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.field {
+  @include field;
+  color: $color-primary;
+  font-size: .92rem;
+  font-weight: 650;
+  input, textarea { font-weight: 400; }
 }
-.field { @include field; }
-.submitBtn { @include button-primary; width: 100%; }
-@media (max-width: 420px) { .form, .info { padding: 1.25rem; } }
+.feedback:not(:empty) { @include feedback($color-crop, $color-crop-soft); }
+.feedback:empty { margin: 0; }
+.error { @include feedback($color-error, $color-error-soft); }
+.links { display: flex; flex-wrap: wrap; gap: .65rem; }
+
+@media (max-width: 54rem) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 34rem) {
+  .fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .links a, .form > button { width: 100%; }
+}

@@ -1,7 +1,7 @@
 import { FIELDS, buildV2Payload } from "./irrigationV2Form.js";
 import { inspectV2Snapshot } from "./irrigationV2Results.js";
 
-export const UNCERTAIN_MESSAGE = "No pudimos confirmar si la simulación se guardó. Revisá el historial de esta finca antes de volver a enviarla";
+export const UNCERTAIN_MESSAGE = "La simulación puede haberse guardado. Revisá el historial de tu finca antes de volver a intentarlo.";
 const copy = value => JSON.parse(JSON.stringify(value));
 function freeze(value) {
   if (value && typeof value === "object") { Object.values(value).forEach(freeze); Object.freeze(value); }
@@ -12,24 +12,36 @@ const text = value => value === undefined || value === null ? null : value.trim(
 const inputField = path => typeof path === "string" ? path.replace(/^(?:body|input)\./, "") : undefined;
 export function compareSubmissionInputs(attempt, snapshot) {
   if (!attempt || String(snapshot?.simulation?.fincaId) !== attempt.fincaId || inspectV2Snapshot(snapshot).status !== "supported") return null;
-  return FIELDS.map(field => {
+  const rows = FIELDS.map(field => {
     const sent = field.path === "name" ? attempt.payload.name : valueAt(attempt.payload, field.path);
     const stored = field.path === "name" ? snapshot.simulation.name : valueAt(snapshot.input, field.path);
     const expected = field.type === "text" ? text(sent) : sent;
     const received = field.type === "text" ? text(stored) : stored;
     return { field, sent: expected, stored: received, matches: expected === received };
   });
+  if (attempt.irrigatedAt !== undefined) {
+    const stored = snapshot.simulation.irrigatedAt ?? null;
+    rows.push({ field: { path: "irrigatedAt", label: "Fecha y hora del riego" },
+      sent: attempt.irrigatedAt, stored, matches: attempt.irrigatedAt === stored });
+  }
+  return rows;
 }
 export function verifiedCreation(snapshot, attempt) {
   const comparison = compareSubmissionInputs(attempt, snapshot);
-  return Boolean(comparison && comparison.every(row => row.matches));
+  return Boolean(comparison && comparison.every(row => row.matches) &&
+    (attempt.riegoId === undefined || String(snapshot.simulation.riegoId) === String(attempt.riegoId)) &&
+    (attempt.sectorId === undefined || String(snapshot.simulation.sectorId) === String(attempt.sectorId)));
+}
+export function verifiedFieldCreation(snapshot, record) {
+  return verifiedCreation(snapshot, { fincaId: record.farmId, payload: record.payload, irrigatedAt: record.irrigatedAt });
 }
 export function submissionError(error) {
-  if (error?.phase === "capability" || error?.code === "SIMULATION_CAPABILITY_MISMATCH") return { status: "denied", message: "No se envió la simulación: no pudimos verificar la disponibilidad del servicio. Consultá su disponibilidad antes de intentar guardar.", fields: {} };
+  if (error?.phase === "capability" || error?.code === "SIMULATION_CAPABILITY_MISMATCH") return { status: "denied", message: "El simulador no respondió antes de guardar. Tu borrador sigue disponible.", fields: {} };
   if (error?.status === 409 && error.code === "PILOT_ALREADY_SAVED") {
-    return { status: "pilot-spent", message: "Ya usaste tu único guardado del piloto. Podés consultar la simulación guardada en el historial de la finca correspondiente.", fields: {} };
+    return { status: "pilot-spent", message: "Tu cuenta ya guardó la simulación disponible. Podés volver a verla en el historial de la finca donde la guardaste.", fields: {} };
   }
-  if (error?.code === "SIMULATION_CREATION_DISABLED") return { status: "denied", message: error.message, fields: {} };
+  if (error?.code === "SIMULATION_CREATION_DISABLED") return { status: "denied", message: "El guardado está desactivado para esta sesión.", fields: {} };
+  if (["FIELD_DATE_UNAVAILABLE", "WATERING_LINK_UNAVAILABLE"].includes(error?.code)) return { status: "denied", message: error.message, fields: {} };
   if (["NETWORK_ERROR", "INVALID_RESPONSE"].includes(error?.code)) return { status: "uncertain", message: UNCERTAIN_MESSAGE, fields: {} };
   const rejected = (error?.status === 400 && ["INVALID_REQUEST", "INVALID_ROUTE_PARAMETER", "INVALID_APPLICATION_INPUT", "INVALID_IRRIGATION_INPUT", "invalid_input"].includes(error.code)) ||
     (error?.status === 422 && error.code === "IRRIGATION_MODEL_INCONSISTENCY");
@@ -38,7 +50,7 @@ export function submissionError(error) {
     const errors = Array.isArray(error.errors) ? error.errors : [];
     for (const item of [...errors, ...(error.field ? [{ field: error.field, message: error.message }] : [])]) {
       const path = inputField(item.field);
-      if (FIELDS.some(field => field.path === path) && typeof item.message === "string") fields[path] = item.message;
+      if ((path === "irrigatedAt" || FIELDS.some(field => field.path === path)) && typeof item.message === "string") fields[path] = item.message;
     }
     const issues = errors.filter(item => typeof item.message === "string" && !Object.hasOwn(fields, inputField(item.field))).map(item => ({ field: item.field, message: item.message }));
     return { status: "rejected", message: error.message, fields, issues };
@@ -62,24 +74,31 @@ export function createSubmissionController({ enabled, send, isCurrent, onChange,
     },
     authorizeRepeat() {
       if (!current() || state.status !== "uncertain") return false;
-      publish({ ...state, status: "ready", message: "Autorizaste preparar otro envío. Puede duplicar una simulación ya guardada. No se envió nada todavía." }); return true;
+      publish({ ...state, status: "ready", message: "Pulsá Calcular y guardar para volver a intentarlo. Si el primer guardado se completó, podrías duplicar la simulación." }); return true;
     },
     clearField(path) {
       if (state.status !== "rejected" || !Object.hasOwn(state.fields, path)) return;
       const fields = { ...state.fields }; delete fields[path]; publish({ ...state, fields });
     },
     dispose() { disposed = true; sequence++; state = { status: "idle", attempt: null, snapshot: null, message: "", fields: {} }; },
-    async submit(fincaId, values, resolutions) {
+    async submit(fincaId, values, resolutions, irrigatedAt, riegoId, sectorId) {
       if (!current() || !enabled || ["pending", "uncertain", "confirmed", "pilot-spent"].includes(state.status)) return false;
       const built = buildV2Payload(values, resolutions);
       if (!built.ok) { publish({ ...state, status: "rejected", message: "Revisá los datos indicados antes de enviar.", fields: built.errors }); return false; }
-      const request = ++sequence, attempt = freeze({ fincaId: String(fincaId), payload: copy(built.payload), startedAt: now() });
-      publish({ status: "pending", attempt, snapshot: null, message: real ? "Verificando disponibilidad y enviando al servidor para calcular y guardar..." : "Procesando el envío a la API simulada...", fields: {}, issues: [] });
+      const request = ++sequence, attempt = freeze({
+        fincaId: String(fincaId), payload: copy(built.payload), startedAt: now(),
+        ...(irrigatedAt !== undefined && { irrigatedAt }),
+        ...(riegoId !== undefined && { riegoId }),
+        ...(sectorId !== undefined && { sectorId }),
+      });
+      publish({ status: "pending", attempt, snapshot: null, message: "Estamos calculando y guardando los resultados. Puede tardar unos segundos.", fields: {}, issues: [] });
       try {
-        const response = await send(fincaId, attempt.payload);
+        const extras = sectorId !== undefined ? [irrigatedAt, riegoId, sectorId]
+          : riegoId !== undefined ? [irrigatedAt, riegoId] : irrigatedAt !== undefined ? [irrigatedAt] : [];
+        const response = await send(fincaId, attempt.payload, ...extras);
         if (!current() || request !== sequence) return false;
         if (!verifiedCreation(response, attempt)) { publish({ ...state, status: "uncertain", message: UNCERTAIN_MESSAGE }); return false; }
-        publish({ ...state, status: "confirmed", snapshot: freeze(copy(response)), message: real ? "Guardado confirmado por el servidor con HTTP 201 y snapshot V2 verificado." : "Guardado confirmado por la API simulada." });
+        publish({ ...state, status: "confirmed", snapshot: freeze(copy(response)), message: real ? "Podés volver a ver los resultados en el historial de tu finca." : "Resultado guardado en la demostración local." });
         return true;
       } catch (error) {
         if (current() && request === sequence) publish({ ...state, ...submissionError(error) });

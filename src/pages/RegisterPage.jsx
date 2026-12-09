@@ -1,14 +1,12 @@
-// src/pages/RegisterPage.jsx
-
 import React from "react";
+import { FiUserPlus } from "react-icons/fi";
 import RegisterForm from "../components/RegisterForm/RegisterForm.jsx";
-import s from "../components/Contact/Contact.module.scss"; // Podemos seguir usando este para el contenedor principal y el título
+import PageFrame from "../components/PageFrame/PageFrame.jsx";
 
 export default function RegisterPage() {
   return (
-    <div className={s.authContainer + " container"}>
-      <h1>Crear Cuenta</h1>
+    <PageFrame title="Crear cuenta" description="Registrate para organizar tus fincas y guardar tus simulaciones." icon={FiUserPlus} focused>
       <RegisterForm />
-    </div>
+    </PageFrame>
   );
 }

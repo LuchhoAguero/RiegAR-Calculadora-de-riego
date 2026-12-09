@@ -1,13 +1,9 @@
-// src/components/Modal/Modal.jsx
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { FaCheckCircle, FaExclamationTriangle, FaTimes, FaEdit } from "react-icons/fa";
 import s from "./Modal.module.scss";
-import {
-  FaCheckCircle,
-  FaExclamationTriangle,
-  FaTimes,
-  FaEdit,
-} from "react-icons/fa"; // Importa FaEdit
+
+const statusIcons = { danger: FaExclamationTriangle, success: FaCheckCircle, edit: FaEdit };
 
 export default function Modal({
   isOpen,
@@ -16,10 +12,14 @@ export default function Modal({
   title,
   message,
   children,
+  footer,
+  initialFocusRef,
+  wide = false,
   type = "info",
-  confirmText, // Nuevo: Texto personalizado para el botón de acción
+  confirmText,
   cancelText,
 }) {
+  const titleId = useId();
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -36,7 +36,11 @@ export default function Modal({
       'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'
     )].filter(element => element.getClientRects().length > 0);
     const focusFirst = () => (controls()[0] || dialogRef.current).focus();
-    focusFirst();
+    if (initialFocusRef?.current && dialogRef.current.contains(initialFocusRef.current)) {
+      initialFocusRef.current.focus();
+    } else {
+      focusFirst();
+    }
     const keydown = event => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -66,60 +70,44 @@ export default function Modal({
       if (opener?.isConnected && opener.getClientRects().length) opener.focus();
       else document.querySelector('header button[aria-controls="primary-navigation"]')?.focus();
     };
-  }, [isOpen]);
+  }, [isOpen, initialFocusRef]);
 
   if (!isOpen) return null;
 
   const isDanger = type === "danger";
-  const isSuccess = type === "success";
-  const isEdit = type === "edit"; // Nuevo tipo para edición
+  const Icon = statusIcons[type];
   const defaultConfirmText = isDanger ? "Eliminar" : "Aceptar";
   return createPortal(
     <div className={s.overlay}>
-      <div ref={dialogRef} tabIndex={-1} className={s.modalCard} role="dialog" aria-modal="true" aria-label={title}>
-        <button className={s.closeBtn} onClick={onClose} aria-label="Cerrar diálogo">
-          <FaTimes />
-        </button>
+      <div ref={dialogRef} tabIndex={-1} className={wide ? `${s.modalCard} ${s.wide}` : s.modalCard}
+        role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <header className={s.heading}>
+          <button type="button" className={s.closeBtn} onClick={onClose} aria-label="Cerrar diálogo">
+            <FaTimes aria-hidden="true" />
+          </button>
+          {Icon && <span className={`${s.icon} ${s[type]}`}><Icon aria-hidden="true" /></span>}
+          <h3 className={s.title} id={titleId}>{title}</h3>
+        </header>
 
-        <div
-          className={`${s.iconContainer} ${isDanger ? s.danger : ""} ${
-            isSuccess ? s.success : ""
-          } ${isEdit ? s.edit : ""}`}
-        >
-          {isDanger && <FaExclamationTriangle />}
-          {isSuccess && <FaCheckCircle />}
-          {isEdit && <FaEdit />} {/* Nuevo icono */}
-        </div>
-
-        <h3 className={s.title}>{title}</h3>
-
-        {/* Si hay mensaje, lo muestra. Si hay children (formulario), lo muestra. */}
-        {message && <p className={s.message}>{message}</p>}
-        {children}
-
-        {/* Solo mostramos botones por defecto si NO pasamos children, 
-            porque el formulario tendrá sus propios botones */}
-        {!children && (
-          <div className={s.actions}>
-            {onConfirm && (
-              <button className={s.cancelBtn} onClick={onClose}>
-                {/* 2. Usamos el texto personalizado o el defecto 'Cancelar' */}
-                {cancelText || "Cancelar"}
-              </button>
-            )}
-            <button
-              className={`${s.confirmBtn} ${
-                isDanger ? s.btnDanger : s.btnSuccess
-              }`}
-              onClick={() => {
-                if (onConfirm) onConfirm();
-                else onClose();
-              }}
-            >
-              {/* 3. Usamos el texto personalizado o el defecto calculado */}
-              {onConfirm ? confirmText || defaultConfirmText : "Entendido"}
-            </button>
+        {(message || children) && (
+          <div className={s.body}>
+            {message && <p className={s.message}>{message}</p>}
+            {children}
           </div>
+        )}
+
+        {(footer || !children) && (
+          <footer className={s.actions}>
+            {footer ?? <>
+              {onConfirm && (
+                <button type="button" className={s.cancelBtn} onClick={onClose}>{cancelText || "Cancelar"}</button>
+              )}
+              <button type="button" className={isDanger ? `${s.confirmBtn} ${s.btnDanger}` : s.confirmBtn}
+                onClick={() => onConfirm ? onConfirm() : onClose()}>
+                {onConfirm ? confirmText || defaultConfirmText : "Entendido"}
+              </button>
+            </>}
+          </footer>
         )}
       </div>
     </div>, document.body

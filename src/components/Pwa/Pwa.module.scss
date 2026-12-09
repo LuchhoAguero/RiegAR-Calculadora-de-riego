@@ -1,0 +1,47 @@
+@use "../../styles/_variables.scss" as *;
+@use "../../styles/_mixins.scss" as *;
+
+.installButton {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  margin-top: .45rem;
+  padding: .45rem .65rem;
+  border: 1px solid #a9c5d3;
+  border-radius: $radius-sm;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+
+  &:hover { background: rgba(255, 255, 255, .1); }
+  &:focus-visible { outline-color: white; box-shadow: none; }
+}
+
+.instructions {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  li + li { margin-top: .85rem; }
+  strong { display: block; color: $color-primary; margin-bottom: .18rem; }
+}
+
+.closeHelp { @include button-secondary; }
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .1rem .8rem;
+  padding: .45rem 1rem;
+  border-bottom: 1px solid $color-line;
+  background: $color-water-soft;
+  color: $color-primary;
+  font-size: .92rem;
+
+  span { display: inline-flex; align-items: center; gap: .45rem; }
+  svg { flex: none; }
+  a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; text-decoration: underline; text-underline-offset: .15em; }
+}

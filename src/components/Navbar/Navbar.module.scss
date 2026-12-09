@@ -1,45 +1,212 @@
 @use "../../styles/_variables.scss" as *;
-@use "../../styles/_mixins.scss" as *;
 
 .navbar {
-  border-top: 4px solid $color-accent;
-  .row { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 72px; }
-  .brand {
-    display: flex; align-items: center; gap: .75rem;
-    min-height: 44px;
-    font-weight: 800; font-size: 1.4rem; color: $color-primary;
-    img { width: 40px; height: 40px; object-fit: contain; }
-    .em { color: $color-crop; }
-  }
-  .burger {
-    @include button-base;
-    margin-left: auto; flex-direction: column; gap: 5px;
-    min-width: 44px; padding: .6rem; background: transparent;
-    span { width: 22px; height: 2px; background: $color-primary; display: block; border-radius: 2px; }
-    @media (min-width: 960px) { display: none; }
-  }
-  .menu {
-    position: absolute; inset: 100% 0 auto; background: $color-header;
-    display: flex; flex-direction: column; gap: .5rem;
-    padding: 1rem; border-bottom: 1px solid $color-line;
-    max-height: calc(100dvh - 76px); overflow-y: auto;
-    transform: translateY(-8px); opacity: 0; visibility: hidden; pointer-events: none;
-    transition: opacity .2s ease, transform .2s ease;
-    a { @include button-base; color: $color-primary; justify-content: flex-start; }
-    a:hover { background: $color-crop-soft; }
-    &.isOpen { visibility: visible; transform: none; opacity: 1; pointer-events: auto; }
-    @media (min-width: 960px) {
-      position: static; inset: auto; background: transparent; flex-direction: row;
-      align-items: center; gap: .25rem; margin-left: auto; opacity: 1;
-      max-height: none; overflow: visible; pointer-events: auto; transform: none;
-      visibility: visible; border: 0; padding: 0;
-      a { padding-inline: .75rem; font-size: .9rem; }
-    }
-    .workspaceLink { background: $color-crop-soft; color: $color-crop; }
-    .registerBtn { @include button-primary; }
-    .loginBtn { @include button-secondary; }
+  color: #202e34;
+  box-shadow: 0 1px 6px #16383d0d;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: clamp(.75rem, 2vw, 2rem);
+  width: min(95%, 100rem);
+  min-height: 5.125rem;
+  margin-inline: auto;
+  padding-inline-start: clamp(.2rem, 3vw, 3.25rem);
+}
+
+.brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .75rem;
+  color: $color-primary;
+  font-size: clamp(1.65rem, 2.32vw, 2.45rem);
+  font-weight: 790;
+  letter-spacing: -.055em;
+  line-height: 1;
+
+  img {
+    width: clamp(2.65rem, 3.65vw, 3.65rem);
+    height: auto;
+    border-radius: 8px;
   }
 }
-.sessionActions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.logoutBtn { @include button-secondary; font-size: .9rem; }
-@media (prefers-reduced-motion: reduce) { .navbar .menu { transition: none; } }
+
+.em { color: #386f48; }
+
+.tagline {
+  display: none;
+  border-left: 1px solid #62727176;
+  padding: .45rem 0 .45rem clamp(.85rem, 1.7vw, 1.8rem);
+  color: #354547;
+  font-size: clamp(.8rem, 1.1vw, 1.15rem);
+  white-space: nowrap;
+}
+
+.burger,
+.accountButton,
+.accountPanel button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.burger {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 1px solid #9aaca8;
+  border-radius: 9px;
+  color: $color-primary;
+  background: transparent;
+
+  svg { width: 1.5rem; height: 1.5rem; }
+}
+
+.menu, .openMenu {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: none;
+  flex-direction: column;
+  gap: .35rem;
+  max-height: calc(100dvh - 4.25rem);
+  padding: .8rem max(1rem, 3vw) 1rem;
+  overflow-y: auto;
+  background: $color-header;
+  border-bottom: 1px solid $color-line;
+  box-shadow: $shadow-sm;
+
+  > a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: .5rem .8rem;
+    border-radius: 7px;
+    white-space: nowrap;
+
+    &:hover, &[aria-current="page"] {
+      color: $color-primary;
+      background: #e9f2e9;
+    }
+
+    &[aria-current="page"] { font-weight: 700; }
+  }
+}
+
+.openMenu { display: flex; }
+
+.account { position: relative; }
+
+.accountButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 44px;
+  width: 100%;
+  padding: .55rem .9rem;
+  border: 1px solid #64767c;
+  border-radius: 11px;
+  background: transparent;
+  color: $color-primary;
+  font-size: .96rem;
+  font-weight: 680;
+  white-space: nowrap;
+
+  &:hover, &[aria-expanded="true"] { background: #e9f2e9; }
+  &[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+  svg { width: 1.15rem; height: 1.15rem; }
+  .chevron { width: .95rem; height: .95rem; }
+}
+
+.accountPanel {
+  display: grid;
+  gap: .2rem;
+  min-width: 12rem;
+  margin-top: .4rem;
+  padding: .35rem;
+  border: 1px solid $color-line;
+  border-radius: 12px;
+  background: $color-header;
+
+  &[hidden] { display: none; }
+
+  a, button {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-height: 44px;
+    padding: .5rem .7rem;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: $color-primary;
+    font-size: .95rem;
+    text-align: left;
+
+    &:hover { background: #e9f2e9; }
+  }
+}
+
+@media (min-width: 840px) {
+  .burger { display: none; }
+
+  .menu, .openMenu {
+    position: static;
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    gap: clamp(.5rem, 2vw, 2rem);
+    max-height: none;
+    margin-inline-start: auto;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+
+    > a {
+      min-height: 3.25rem;
+      padding-inline: .18rem;
+      font-size: clamp(.98rem, 1.28vw, 1.26rem);
+
+      &:hover, &[aria-current="page"] { background: transparent; }
+      &:hover { color: $color-crop; }
+
+      &[aria-current="page"]::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 3px;
+        border-radius: 3px;
+        background: #457b4f;
+      }
+    }
+  }
+
+  .account { margin-inline-start: .35rem; }
+  .accountButton { width: auto; }
+  .accountPanel {
+    position: absolute;
+    inset: 100% 0 auto auto;
+    box-shadow: $shadow-md;
+  }
+}
+
+@media (min-width: 1130px) {
+  .tagline { display: inline; }
+}
+
+@media (max-width: 839px) {
+  .row {
+    min-height: 4.25rem;
+    width: calc(100% - 2rem);
+    padding-inline-start: 0;
+  }
+}

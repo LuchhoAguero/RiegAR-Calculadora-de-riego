@@ -137,7 +137,7 @@ try {
     await page.goto(origin + "/registro");
     await page.getByLabel("Nombre", { exact: true }).fill("Ensayo");
     await page.getByLabel("Email", { exact: true }).fill("test@example.invalid");
-    await page.getByLabel("Contraseña", { exact: true }).fill("local-test-only");
+    await page.getByLabel("Contraseña", { exact: true }).fill("Local-test-only!");
     await page.getByRole("button", { name: "Registrarse", exact: true }).click();
     await visible(page.getByRole("status"));
     state.loginInvalid = true;
@@ -172,15 +172,21 @@ try {
     await screenshot(page, "dashboard-desktop");
     await page.getByRole("button", { name: "Nueva finca", exact: true }).click();
     await page.getByLabel("Nombre de la Finca (*)", { exact: true }).fill("Segunda finca");
+    await page.getByLabel("Superficie total (ha)").fill("12,5");
+    await page.getByLabel("Superficie irrigada (ha)").fill("10");
+    await visible(page.getByText(/80\s*%/, { exact: true }));
     await page.getByRole("button", { name: "Guardar Finca", exact: true }).click();
     await visible(page.getByRole("link", { name: /Segunda finca/ }));
+    const farm = state.calls.find(call => call.method === "POST").data;
+    assert.equal(farm.superficie_ha, "12.5");
+    assert.equal(farm.superficie_irrigada_ha, "10");
     await page.getByRole("button", { name: "Editar finca Finca ensayo", exact: true }).click();
     const dialog = page.getByRole("dialog"); await visible(dialog);
     await dialog.getByLabel("Nombre de la Finca", { exact: true }).fill("Finca editada");
     await dialog.getByRole("button", { name: "Guardar Cambios" }).click();
     await visible(page.getByRole("link", { name: /Finca editada/ }));
     assert.equal(new URL(page.url()).pathname, "/fincas");
-    await page.getByRole("button", { name: "Borrar finca Finca editada", exact: true }).click();
+    await page.getByRole("button", { name: "Eliminar finca Finca editada", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
     await page.getByRole("link", { name: /Finca editada/ }).waitFor({ state: "detached" });
     assert.equal(state.calls.filter(call => call.method === "DELETE").length, 1);
@@ -188,10 +194,9 @@ try {
   await scenario("409 conserva finca y comunica rechazo", { storedToken: token() }, async ({ page, state }) => {
     state.deleteConflict = true;
     await page.goto(origin + "/dashboard");
-    await page.getByRole("button", { name: "Borrar finca Finca ensayo", exact: true }).click();
-    const alert = page.waitForEvent("dialog");
+    await page.getByRole("button", { name: "Eliminar finca Finca ensayo", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Eliminar", exact: true }).click();
-    assert.match((await alert).message(), /simulaciones de riego guardadas/);
+    assert.match(await page.getByRole("dialog").getByRole("alert").innerText(), /simulaciones de riego guardadas/);
     await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
     await visible(page.getByRole("link", { name: /Finca ensayo/ }));
     assert.equal(state.calls.filter(call => call.method === "DELETE").length, 1);
@@ -361,33 +366,37 @@ try {
     }
     assert.ok(state.calls.every(call => call.method === "GET"));
   });
-  await scenario("B3: formulario plegable conserva datos y foco", { storedToken: token() }, async ({ page, state }) => {
+  await scenario("B3: modal de alta conserva el borrador y devuelve el foco", { storedToken: token() }, async ({ page, state }) => {
     await page.goto(origin + "/dashboard"); await visible(page.getByRole("link", { name: /Finca ensayo/ }));
     const trigger = page.getByRole("button", { name: "Nueva finca", exact: true });
-    const name = page.getByLabel("Nombre de la Finca (*)", { exact: true });
-    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(await name.isVisible(), false);
-    assert.equal(await page.locator('[aria-label="Listado de fincas"]').evaluate(el => Boolean(el.compareDocumentPosition(document.getElementById("new-farm-panel")) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
+    const dialog = page.getByRole("dialog", { name: "Nueva finca", exact: true });
+    const name = dialog.getByLabel("Nombre de la Finca (*)", { exact: true });
+    assert.equal(await trigger.getAttribute("aria-haspopup"), "dialog");
+    assert.equal(await dialog.isVisible(), false);
     await trigger.focus(); await page.keyboard.press("Tab");
-    assert.equal(await page.getByRole("link", { name: /Finca ensayo/ }).evaluate(el => el === document.activeElement), true);
+    assert.equal(await page.getByRole("searchbox", { name: "Buscar finca por nombre" }).evaluate(el => el === document.activeElement), true);
     await trigger.focus(); await page.keyboard.press("Enter");
+    await visible(dialog);
+    assert.equal(await page.locator("#root").evaluate(el => el.inert), true);
     assert.equal(await name.evaluate(el => el === document.activeElement), true);
-    await name.fill("Finca conservada"); await page.getByLabel("Ubicación (Opcional)").fill("Mendoza");
+    await name.fill("Finca conservada"); await page.getByLabel("Provincia", { exact: true }).fill("Mendoza");
     await page.keyboard.press("Escape");
     assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
-    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    assert.equal(await dialog.isVisible(), false);
     await trigger.click(); assert.equal(await name.inputValue(), "Finca conservada");
-    assert.equal(await page.getByLabel("Ubicación (Opcional)").inputValue(), "Mendoza");
-    await page.getByRole("button", { name: "Cerrar formulario", exact: true }).click();
+    assert.equal(await page.getByLabel("Provincia", { exact: true }).inputValue(), "Mendoza");
+    await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
     assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
-    await trigger.click(); await trigger.click(); await trigger.click();
+    await trigger.click();
     assert.equal(await name.inputValue(), "Finca conservada");
     assert.equal(state.calls.filter(c => c.method === "POST").length, 0);
     await page.getByRole("button", { name: "Guardar Finca", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
     await visible(page.getByRole("link", { name: /Finca conservada/ }));
-    assert.deepEqual(state.calls.find(c => c.method === "POST").data, { nombre_finca: "Finca conservada", ubicacion: "Mendoza" });
+    assert.deepEqual(state.calls.find(c => c.method === "POST").data, { nombre_finca: "Finca conservada", provincia: "Mendoza" });
+    assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
+    await trigger.click();
     assert.equal(await name.inputValue(), "");
-    assert.equal(await name.evaluate(el => el === document.activeElement), true);
   });
   await scenario("B3: nueva finca vacía valida sin POST a 320", { storedToken: token(), width: 320, touch: true }, async ({ page, state }) => {
     state.fincas = [];
@@ -397,7 +406,7 @@ try {
     await page.getByRole("button", { name: "Guardar Finca", exact: true }).tap();
     await visible(page.getByRole("alert")); assert.equal(state.calls.filter(c => c.method === "POST").length, 0);
     await page.getByLabel("Nombre de la Finca (*)").fill("Texto temporal");
-    await page.getByRole("button", { name: "Cerrar formulario", exact: true }).tap();
+    await page.getByRole("dialog", { name: "Nueva finca" }).getByRole("button", { name: "Cancelar", exact: true }).tap();
     await page.getByRole("button", { name: "Nueva finca", exact: true }).tap();
     assert.equal(await page.getByLabel("Nombre de la Finca (*)").inputValue(), "Texto temporal"); await noOverflow(page);
   });
@@ -405,27 +414,27 @@ try {
     state.createStatus = 500;
     await page.goto(origin + "/dashboard"); await page.getByRole("button", { name: "Nueva finca", exact: true }).click();
     await page.getByLabel("Nombre de la Finca (*)").fill("Conservar finca");
-    await page.getByLabel("Ubicación (Opcional)").fill("Ubicación conservada");
+    await page.getByLabel("Departamento", { exact: true }).fill("San Martín");
     await page.getByRole("button", { name: "Guardar Finca", exact: true }).click(); await visible(page.getByRole("alert"));
     await page.keyboard.press("Escape"); await page.getByRole("button", { name: "Nueva finca", exact: true }).click();
     assert.equal(await page.getByLabel("Nombre de la Finca (*)").inputValue(), "Conservar finca");
-    assert.equal(await page.getByLabel("Ubicación (Opcional)").inputValue(), "Ubicación conservada");
+    assert.equal(await page.getByLabel("Departamento", { exact: true }).inputValue(), "San Martín");
     assert.equal(state.calls.filter(c => c.method === "POST").length, 1);
   });
   await scenario("B3: recarga y salida no prometen recuperar el formulario", { storedToken: token() }, async ({ page }) => {
     await page.goto(origin + "/dashboard"); await page.getByRole("button", { name: "Nueva finca", exact: true }).click();
     await page.getByLabel("Nombre de la Finca (*)").fill("Temporal");
-    await visible(page.getByText(/Si recargás o salís de esta pantalla, se pierde/));
     await page.reload(); await page.getByRole("button", { name: "Nueva finca", exact: true }).click();
     assert.equal(await page.getByLabel("Nombre de la Finca (*)").inputValue(), "");
     await page.getByLabel("Nombre de la Finca (*)").fill("Otro temporal");
+    await page.keyboard.press("Escape");
     await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Contacto", exact: true }).click();
     await page.goBack(); await pathIs(page, "/fincas"); await page.getByRole("button", { name: "Nueva finca", exact: true }).click();
     assert.equal(await page.getByLabel("Nombre de la Finca (*)").inputValue(), "");
   });
   await scenario("B3: cancelar borrado y edición conserva la finca", { storedToken: token() }, async ({ page, state }) => {
     await page.goto(origin + "/dashboard");
-    await page.getByRole("button", { name: "Borrar finca Finca ensayo", exact: true }).click();
+    await page.getByRole("button", { name: "Eliminar finca Finca ensayo", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click();
     await page.getByRole("button", { name: "Editar finca Finca ensayo", exact: true }).click();
     await page.getByRole("dialog").getByLabel("Nombre de la Finca", { exact: true }).fill("No guardar");
@@ -448,7 +457,7 @@ try {
     await page.getByRole("link", { name: "Ver cálculos Manning", exact: true }).click(); await pathIs(page, "/finca/7");
     await visible(page.getByRole("link", { name: "+ Nuevo Cálculo", exact: true }));
     await page.goBack(); await pathIs(page, "/fincas/7");
-    await page.getByRole("link", { name: "Administrar mis fincas", exact: true }).click(); await pathIs(page, "/fincas");
+    await page.getByRole("link", { name: "Volver a Mis fincas", exact: true }).click(); await pathIs(page, "/fincas");
     assert.equal(state.calls.some(c => c.path.includes("irrigation-simulations") && (c.method !== "GET" || /simulations\/\d+$/.test(c.path))), false);
     assert.equal(state.calls.some(c => c.method === "GET" && /^\/api\/fincas\/7$/.test(c.path)), false);
   });
