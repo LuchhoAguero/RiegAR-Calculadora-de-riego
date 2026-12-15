@@ -73,7 +73,7 @@ export default function GuidePage() {
       <div className={s.sections}>
         <Topic id="preparacion" icon={FiDroplet} title="Antes de empezar">
           <p>Elegí la finca y un sector de surcos que puedas representar con el mismo caudal, longitud y duración. Reuní los datos del cultivo, un análisis de suelo de ese sector y las mediciones de un turno de riego.</p>
-          <p>RiegAR estima la <strong>eficiencia de aplicación</strong>, el porcentaje del agua aplicada que el modelo considera aprovechable en el surco. Confirmá los resultados con mediciones de campo. El escenario simplificado usa caudal constante y omite la lluvia efectiva y la humedad inicial medida.</p>
+          <p>RiegAR estima la <strong>eficiencia de aplicación</strong> como la relación entre el volumen infiltrado estimado y el aplicado. El escenario simplificado usa caudal constante y omite la lluvia efectiva y la humedad inicial medida. Contrastá los resultados con mediciones de campo.</p>
         </Topic>
 
         {realSimulationPreparation && <Topic id="modo-campo" icon={FiMapPin} title="Cómo trabajar sin señal">
@@ -104,9 +104,9 @@ export default function GuidePage() {
           <h3>Balance de agua por surco</h3>
           <dl className={s.definitions}>
             <div><dt>Volumen aplicado</dt><dd>Caudal por surco en L/s × duración en segundos. El volumen total multiplica este valor por la cantidad de surcos. Cada 1.000 L equivalen a 1 m³.</dd></div>
-            <div><dt>Litros aprovechados</dt><dd>Estimación basada en la lámina infiltrada en la mitad del surco y en el área representada por ese surco.</dd></div>
-            <div><dt>Litros perdidos</dt><dd>Diferencia entre el volumen aplicado y el aprovechado que calcula RiegAR. Es una pérdida estimada global del balance por surco.</dd></div>
-            <div><dt>Eficiencia estimada</dt><dd>Litros aprovechados ÷ litros aplicados × 100. Leé el porcentaje junto con la lámina objetivo y la infiltración al final: podés aprovechar una alta proporción del agua aplicada y aun así regar de menos en ese tramo.</dd></div>
+            <div><dt>Volumen infiltrado estimado</dt><dd>Se calcula con la lámina estimada en la mitad del surco y el área representada por ese surco. El modelo desconoce cuánto queda disponible para el cultivo.</dd></div>
+            <div><dt>Saldo estimado</dt><dd>Volumen aplicado menos volumen infiltrado estimado. Este saldo no discrimina escurrimiento ni percolación profunda.</dd></div>
+            <div><dt>Eficiencia estimada</dt><dd>Volumen infiltrado estimado ÷ volumen aplicado × 100. Compará el porcentaje con la lámina objetivo y la infiltración al final del surco.</dd></div>
           </dl>
           <div className={s.resultGroups}>
             {resultGroups.map(({ title, text }) => <div key={title}><h3>{title}</h3><p>{text}</p></div>)}
@@ -130,7 +130,7 @@ export default function GuidePage() {
           <dl className={s.example}>
             <div><dt>Aplicado por surco</dt><dd>6.480 L</dd></div>
             <div><dt>Aplicado en 18 surcos</dt><dd>116,64 m³</dd></div>
-            <div><dt>Aprovechado por surco</dt><dd>≈ 3.681 L</dd></div>
+            <div><dt>Infiltrado estimado por surco</dt><dd>≈ 3.681 L</dd></div>
             <div><dt>Eficiencia estimada</dt><dd>≈ 56,8 %</dd></div>
           </dl>
           <p>El modelo estima 45 mm al final, por debajo de los 70 mm de la lámina objetivo. Al comparar dos escenarios de la misma finca, cambiá un dato por vez y revisá juntos el volumen total, la eficiencia, la lámina al final y los avisos.</p>

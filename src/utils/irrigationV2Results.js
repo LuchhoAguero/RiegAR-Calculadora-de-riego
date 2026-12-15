@@ -20,8 +20,8 @@ export const METRICS = [
   { path: "application.infiltratedDepthStartMm", label: "Infiltración estimada al inicio", unit: "mm", min: 0 },
   { path: "application.infiltratedDepthMiddleMm", label: "Infiltración estimada en la mitad", unit: "mm", min: 0 },
   { path: "application.infiltratedDepthEndMm", label: "Infiltración estimada al final", unit: "mm", min: 0 },
-  { path: "application.estimatedUsefulVolumeL", label: "Volumen útil estimado por surco", unit: "L", min: 0 },
-  { path: "application.residualLossVolumeL", label: "Pérdidas estimadas por surco", unit: "L", min: 0 },
+  { path: "application.estimatedUsefulVolumeL", label: "Volumen infiltrado estimado por surco", unit: "L", min: 0 },
+  { path: "application.residualLossVolumeL", label: "Saldo estimado por surco", unit: "L", min: 0 },
   { path: "totals.totalAppliedVolumeL", label: "Volumen total aplicado", unit: "L", min: 0, positive: true },
   { path: "totals.totalAppliedVolumeM3", label: "Volumen total aplicado", unit: "m³", canonicalUnit: "m3", min: 0, positive: true },
   { path: "efficiency.applicationEfficiencyPct", label: "Eficiencia estimada de aplicación", unit: "%", min: 0, max: 100 },
@@ -111,13 +111,17 @@ export function inspectV2Snapshot(snapshot) {
   } catch { return invalid(); }
 }
 
-export function formatResult(value) {
+export function formatResult(value, unit) {
   if (value === null) return { text: "No aplica", full: "No aplica", approximate: false };
   if (!finite(value)) throw new TypeError("Se requiere una magnitud finita del snapshot.");
   const number = Object.is(value, -0) ? 0 : value;
   const scientific = number !== 0 && (Math.abs(number) < 1e-6 || Math.abs(number) >= 1e21);
   const options = { useGrouping: true, ...(scientific ? { notation: "scientific" } : {}) };
   const full = new Intl.NumberFormat("es-AR", { ...options, maximumSignificantDigits: 21 }).format(number);
+  if (unit === "L") {
+    const text = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(number);
+    return { text, full, approximate: text !== full };
+  }
   let text = new Intl.NumberFormat("es-AR", { ...options, ...(scientific ? { maximumSignificantDigits: 6 } : { maximumFractionDigits: 2 }) }).format(number);
   if (number !== 0 && (text === "0" || text === "-0")) text = new Intl.NumberFormat("es-AR", { maximumSignificantDigits: 6 }).format(number);
   return { text, full, approximate: text !== full };

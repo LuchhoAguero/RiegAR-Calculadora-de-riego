@@ -16,8 +16,8 @@ const DIAGNOSTIC_TITLES = {
 export const SUMMARY_PATHS = ["waterNeed.targetDepthMm", "efficiency.applicationEfficiencyPct"];
 const WATER_BALANCE_ROWS = [
   { key: "appliedVolumeL", label: "Volumen aplicado", tone: "applied" },
-  { key: "estimatedUsefulVolumeL", label: "Litros aprovechados", tone: "useful" },
-  { key: "residualLossVolumeL", label: "Litros perdidos", tone: "lost" },
+  { key: "estimatedUsefulVolumeL", label: "Volumen infiltrado estimado", tone: "useful" },
+  { key: "residualLossVolumeL", label: "Saldo estimado", tone: "lost" },
 ];
 const INFILTRATION_PATHS = METRICS.filter(metric => metric.path.startsWith("application.infiltratedDepth")).map(metric => metric.path);
 
@@ -35,7 +35,7 @@ export function DiagnosticList({ items }) {
 }
 
 export function Amount({ value, unit, label, large = false, showPrecision = true }) {
-  const formatted = formatResult(value);
+  const formatted = formatResult(value, unit);
   return <div className={large ? s.largeAmount : s.amount}>
     <p className={s.number}>{formatted.approximate && <span aria-label="aproximadamente">≈ </span>}{formatted.text}{value !== null && <span className={s.unit}> {unit}</span>}</p>
     {value === null && <p className={s.hint}>No aplica: el consumo diario del escenario es cero.</p>}
@@ -58,7 +58,8 @@ export function WaterBalance({ application }) {
         </div>;
       })}
     </dl>
-    <p className={s.balanceNote}>Las pérdidas estimadas son la diferencia entre los litros aplicados y los aprovechados.</p>
+    <p className={s.balanceNote}>El modelo estima el volumen infiltrado a partir de la lámina en la mitad del surco. El saldo es la diferencia respecto del volumen aplicado. El modelo no distingue escurrimiento, percolación profunda ni cuánto queda en la zona radicular.</p>
+    <p className={s.hint}>Como cada cifra en litros se redondea por separado, la suma del infiltrado y el saldo visibles puede diferir en 1 L del volumen aplicado por surco.</p>
   </section>;
 }
 
@@ -107,6 +108,7 @@ export default function V2Results({ snapshot, example = false }) {
     </section>
     <WaterBalance application={output.application} />
     <dl className={s.summary}>{SUMMARY_PATHS.map(path => <Metric key={path} snapshot={snapshot} path={path} />)}</dl>
+    <p className={s.hint}>La eficiencia estimada expresa qué porcentaje del volumen aplicado representa el volumen infiltrado estimado.</p>
     <section className={s.diagnosticSection} aria-labelledby="irrigation-notices"><h2 id="irrigation-notices">Avisos de la simulación</h2><p>Interpretá estas estimaciones junto con las mediciones del lote.</p><DiagnosticList items={output.diagnostics.items} /></section>
     <div className={s.groups}>
       <Group snapshot={snapshot} category="crop" Icon={FaSeedling} title="Necesidad hídrica" description="Consumo diario estimado para el cultivo." paths={["waterNeed.dailyCropWaterUseMmPerDay"]} />

@@ -70,3 +70,15 @@ test("Ciclo, accessor y array disperso no se evalúan como JSON válido",()=>{
 for(const [value,text,full,approximate] of [[116640,"116.640","116.640",false],[116.64,"116,64","116,64",false],[1.3,"1,3","1,3",false],[0,"0","0",false],[null,"No aplica","No aplica",false],[49.29503017546495,"49,3","49,29503017546495",true]])test(`Formato es-AR ${value}`,()=>assert.deepEqual(formatResult(value),{text,full,approximate}));
 for(const value of [.001,1e-10,5e-324,1e22,1.234567891e-10])test(`Positivo ${value} no se presenta como cero y conserva precisión`,()=>{const f=formatResult(value);assert.notEqual(f.text,"0");assert.ok(f.full.length);assert.equal(Number(f.full.replaceAll(".","").replace(",",".").replace("E","e")),value);});
 for(const value of [NaN,Infinity,undefined,"1"])test("Formato rechaza datos no numéricos/no finitos",()=>assert.throws(()=>formatResult(value),TypeError));
+
+test("Solo las magnitudes en litros se presentan redondeadas al entero más cercano", () => {
+  assert.deepEqual(formatResult(2902.4128, "L"), {
+    text: "2.902", full: "2.902,4128", approximate: true,
+  });
+  assert.deepEqual(formatResult(1897.5, "L"), {
+    text: "1.898", full: "1.897,5", approximate: true,
+  });
+  assert.equal(formatResult(0.49, "L").text, "0");
+  assert.equal(formatResult(1.575, "L/s").text, "1,58");
+  assert.equal(formatResult(76.8, "m³").text, "76,8");
+});
