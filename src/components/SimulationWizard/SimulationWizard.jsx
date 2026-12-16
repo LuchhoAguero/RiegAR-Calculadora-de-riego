@@ -280,7 +280,7 @@ function FarmWizard({ fincaId, sessionToken, riego }) {
     if (!riego) return;
     const abort = new AbortController();
     Promise.resolve().then(() => getFarmWatering(fincaId, riego, abort.signal)).then(result => {
-      if (!abort.signal.aborted && String(result?.id) === riego && String(result.fincaId) === fincaId && Number.isFinite(Date.parse(result.realizadoEn))) {
+      if (!abort.signal.aborted && String(result?.id) === riego && String(result.fincaId) === fincaId && !result.anuladoEn && Number.isFinite(Date.parse(result.realizadoEn))) {
         setWateringState({ loading: false, watering: result, error: false });
       } else if (!abort.signal.aborted) setWateringState({ loading: false, watering: null, error: true });
     }).catch(() => {

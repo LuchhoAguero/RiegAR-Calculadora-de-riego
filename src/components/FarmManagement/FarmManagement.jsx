@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 import { FiArrowRight, FiCalendar, FiCheck, FiDroplet, FiFilter, FiPlus } from "react-icons/fi";
 import {
   createFarmWatering, getFarmManagementOverview, getFarmWaterings,
-  updateFarmWatering,
+  saveFarmRecord, updateFarmWatering,
 } from "../../services/apiService.js";
-import { localDate, localTime, measurement, volumeMethods, waterSources } from "../../utils/farmManagement.js";
+import { fieldIssue, localDate, localTime, measurement, volumeMethods, waterSources } from "../../utils/farmManagement.js";
 import frame from "../PageFrame/PageFrame.module.scss";
-import { Options, WateringDialog } from "./FarmManagementDialogs.jsx";
+import { EntryDialog, Options, useEntryForm, WateringDialog } from "./FarmManagementDialogs.jsx";
 import styles from "./FarmManagement.module.scss";
 import SectorInput from "./SectorInput.jsx";
 
@@ -31,6 +31,25 @@ export function usePagedRecords(fincaId, load, filter) {
 }
 
 const emptyWateringFilters = { sector: "", sectorId: "", desde: "", hasta: "", sistema: "", fuente: "" };
+const loadWateringHistory = (id, page, filters, signal) =>
+  getFarmWaterings(id, page, { ...filters, incluirAnulados: true }, signal);
+
+function VoidWateringDialog({ record, onSave, onClose }) {
+  const form = useEntryForm({ motivo: "" }, fields => {
+    const motivo = fields.motivo.trim();
+    if (!motivo) throw fieldIssue("motivo", "Ingresá el motivo de la anulación.");
+    return { motivo };
+  }, onSave, onClose);
+
+  return <EntryDialog title="Anular riego" description="El riego seguirá en el historial y se descontará de los totales."
+    form={form} label="Confirmar anulación" inlineErrors danger>
+    <p className={styles.full}><DateTime value={record.realizadoEn} /> · {record.sectorNombre || record.sector || "Toda la finca"}</p>
+    <label className={styles.full}>Motivo de la anulación
+      <textarea required rows={3} maxLength={500} {...form.field("motivo")} />
+      {form.feedback("motivo")}
+    </label>
+  </EntryDialog>;
+}
 
 export function ListStatus({ list, empty }) {
   if (list.error) return <div className={styles.notice}>
@@ -89,10 +108,17 @@ export function FarmManagementOverview({ fincaId }) {
 export function FarmWaterings({ fincaId, canSimulate, initialSector = "", initialCreate = false }) {
   const [filters, setFilters] = useState(() => ({ ...emptyWateringFilters, sectorId: initialSector }));
   const [appliedFilters, setAppliedFilters] = useState(filters);
-  const list = usePagedRecords(fincaId, getFarmWaterings, appliedFilters);
+  const list = usePagedRecords(fincaId, loadWateringHistory, appliedFilters);
   const [editor, setEditor] = useState(initialCreate ? {} : null);
   const [message, setMessage] = useState("");
   const filtersActive = Object.values(appliedFilters).some(Boolean);
+
+  function saved(notice) {
+    setMessage(notice);
+    setEditor(null);
+    list.setPage(1);
+    list.refresh();
+  }
 
   function changeFilter(event) {
     const { name, value } = event.target;
@@ -159,10 +185,18 @@ export function FarmWaterings({ fincaId, canSimulate, initialSector = "", initia
             {fields.map(([label, value]) => <td role="cell" key={label}><span className={styles.mobileLabel} aria-hidden="true">{label}</span>{value}</td>)}
             <td role="cell" className={styles.tableActions}>
               <div className={styles.actions}>
-                <button className={frame.secondary} type="button" onClick={() => { setMessage(""); setEditor({ record: item }); }}>Editar</button>
+                {item.anuladoEn ? <span className={styles.status}>Anulado</span> : <>
+                  <button className={frame.secondary} type="button" onClick={() => { setMessage(""); setEditor({ record: item }); }}>Editar</button>
+                  <button className={styles.taskAction} data-tone="red" type="button" onClick={() => {
+                    setMessage(""); setEditor({ record: item, void: true });
+                  }}>Anular</button>
+                </>}
                 {item.simulacionId ? <Link className={frame.secondary} to={"/fincas/" + fincaId + "/simulaciones/" + item.simulacionId}>Ver simulación</Link>
-                  : canSimulate && <Link className={frame.secondary} to={"/fincas/" + fincaId + "/simulaciones/nueva?riego=" + item.id}>Iniciar simulación <FiArrowRight aria-hidden="true" /></Link>}
+                  : canSimulate && !item.anuladoEn && <Link className={frame.secondary} to={"/fincas/" + fincaId + "/simulaciones/nueva?riego=" + item.id}>Iniciar simulación <FiArrowRight aria-hidden="true" /></Link>}
               </div>
+              {item.anuladoEn && <details><summary>Detalles de la anulación</summary>
+                <p><DateTime value={item.anuladoEn} /></p><p>{item.motivoAnulacion}</p>
+              </details>}
               {item.observaciones && <details><summary>Observaciones</summary><p>{item.observaciones}</p></details>}
               {(item.fuente || item.metodoVolumen || item.sistemaRiego || item.caudalLps || item.superficieHa || item.responsable || item.finalizadoEn) &&
                 <details><summary>Datos de aplicación</summary>
@@ -178,13 +212,14 @@ export function FarmWaterings({ fincaId, canSimulate, initialSector = "", initia
       </table>
     </div>}
     <Pagination list={list} />
-    {editor && <WateringDialog fincaId={fincaId} record={editor.record} onClose={() => setEditor(null)} onSave={async (body, registroId) => {
+    {editor?.void && <VoidWateringDialog record={editor.record} onClose={() => setEditor(null)} onSave={async body => {
+      await saveFarmRecord(fincaId, "riegos", body, editor.record.id, "/anulacion");
+      saved("Riego anulado. Se descontó de los totales.");
+    }} />}
+    {editor && !editor.void && <WateringDialog fincaId={fincaId} record={editor.record} onClose={() => setEditor(null)} onSave={async (body, registroId) => {
       if (editor.record) await updateFarmWatering(fincaId, editor.record.id, body);
       else await createFarmWatering(fincaId, { ...body, registroId });
-      setMessage(editor.record ? "Riego actualizado." : "Riego registrado.");
-      setEditor(null);
-      list.setPage(1);
-      list.refresh();
+      saved(editor.record ? "Riego actualizado." : "Riego registrado.");
     }} />}
   </section>;
 }

@@ -44,6 +44,8 @@
     font: inherit;
   }
 }
+.fieldError { color: $color-error; font-size: .875rem; font-weight: 500; }
+.form [aria-invalid="true"] { border-color: $color-error; }
 .filter { max-width: 16rem; margin-bottom: 1rem; }
 .wateringFilters {
   margin-block: 1rem;

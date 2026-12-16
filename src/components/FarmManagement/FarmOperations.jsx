@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { FiEdit2, FiPlus } from "react-icons/fi";
 import { farmRecords, saveFarmRecord } from "../../services/apiService.js";
 import { localIrrigationDateInput } from "../../utils/irrigationDate.js";
-import { measurement, readMeasurement, taskPriorities, taskStatuses, waterSources } from "../../utils/farmManagement.js";
+import { fieldIssue, measurement, readMeasurement, taskPriorities, taskStatuses, waterSources } from "../../utils/farmManagement.js";
 import frame from "../PageFrame/PageFrame.module.scss";
 import { DateTime, ListStatus, Pagination, usePagedRecords } from "./FarmManagement.jsx";
 import { EntryDialog, Options, optionalDate, useEntryForm, WateringDialog } from "./FarmManagementDialogs.jsx";
@@ -57,7 +57,7 @@ const loaders = Object.fromEntries(Object.keys(operationConfig).map(resource => 
 ]));
 const empty = { q: "", categoria: "", sectorId: "", desde: "", hasta: "" };
 
-function RecordSelect({ fincaId, definition, input }) {
+function RecordSelect({ fincaId, definition, input, feedback }) {
   const [view, setView] = useState({ loading: true, items: [] });
   useEffect(() => {
     const controller = new AbortController();
@@ -74,24 +74,26 @@ function RecordSelect({ fincaId, definition, input }) {
         && <option value={input.value}>Registro #{input.value}</option>}
       {view.items.map(item => <option key={item.id} value={item.id}>{item.titulo}</option>)}
     </select>
+    {feedback}
     {view.error && <small>No pudimos consultar los registros.</small>}
     {view.loading && <small>Cargando.</small>}
   </label>;
 }
 
-function RecordField({ fincaId, definition, input }) {
+function RecordField({ fincaId, definition, input, feedback, onSectorSelected }) {
   const { key, label, kind, required, items, fallback, limit } = definition;
-  if (kind === "sector") return <SectorInput fincaId={fincaId} input={input} />;
-  if (kind === "relation") return <RecordSelect fincaId={fincaId} definition={definition} input={input} />;
-  if (kind === "options") return <label>{label}<select {...input}><Options items={items} empty={!fallback && "Sin indicar"} /></select></label>;
-  if (kind === "textarea") return <label className={s.full}>{label}<textarea rows={3} required={required} maxLength={limit} {...input} /></label>;
+  if (kind === "sector") return <SectorInput fincaId={fincaId} input={input} feedback={feedback} onSelected={onSectorSelected} />;
+  if (kind === "relation") return <RecordSelect fincaId={fincaId} definition={definition} input={input} feedback={feedback} />;
+  if (kind === "options") return <label>{label}<select {...input}><Options items={items} empty={!fallback && "Sin indicar"} /></select>{feedback}</label>;
+  if (kind === "textarea") return <label className={s.full}>{label}<textarea rows={3} required={required} maxLength={limit} {...input} />{feedback}</label>;
   const props = kind === "integer" ? { type: "number", min: 0, max: 3650 }
     : kind === "decimal" ? { inputMode: "decimal", maxLength: 13 }
     : kind === "date" ? { type: "datetime-local" } : { maxLength: limit };
-  return <label>{label}<input name={key} required={required} {...props} {...input} /></label>;
+  return <label>{label}<input name={key} required={required} {...props} {...input} />{feedback}</label>;
 }
 
-function RecordDialog({ fincaId, config, record, onClose, onSave }) {
+function RecordDialog({ fincaId, farmArea, config, record, onClose, onSave }) {
+  const [sector, setSector] = useState(null);
   function initial() {
     return Object.fromEntries(config.fields.map(field => {
       const value = record?.[field.key];
@@ -100,21 +102,31 @@ function RecordDialog({ fincaId, config, record, onClose, onSave }) {
     }));
   }
   function payload(fields) {
-    return Object.fromEntries(config.fields.map(({ key, label, kind }) => {
+    const values = Object.fromEntries(config.fields.map(({ key, label, kind }) => {
       const value = fields[key];
-      if (kind === "date") return [key, optionalDate(value, label.toLowerCase())];
+      if (kind === "date") return [key, optionalDate(value, label.toLowerCase(), key)];
       if (["integer", "sector", "relation"].includes(kind)) return [key, value === "" ? null : Number(value)];
-      if (kind === "decimal") return [key, readMeasurement(value, label)];
+      if (kind === "decimal") return [key, readMeasurement(value, label, 1e9, key)];
       return [key, value || null];
     }));
+    if (values.superficieHa != null) {
+      if (farmArea != null && values.superficieHa > Number(farmArea)) {
+        throw fieldIssue("superficieHa", "La superficie tratada no puede superar la superficie total de la finca.");
+      }
+      if (sector && sector.id === values.sectorId && values.superficieHa > sector.superficieHa) {
+        throw fieldIssue("superficieHa", "La superficie tratada no puede superar la superficie del sector.");
+      }
+    }
+    return values;
   }
   const form = useEntryForm(initial, payload, onSave, onClose);
-  return <EntryDialog title={(record ? "Editar " : "Registrar ") + config.noun} form={form} label="Guardar">
-    {config.fields.map(definition => <RecordField key={definition.key} fincaId={fincaId} definition={definition} input={form.field(definition.key)} />)}
+  return <EntryDialog title={(record ? "Editar " : "Registrar ") + config.noun} form={form} label="Guardar" inlineErrors>
+    {config.fields.map(definition => <RecordField key={definition.key} fincaId={fincaId} definition={definition}
+      input={form.field(definition.key)} feedback={form.feedback(definition.key)} onSectorSelected={setSector} />)}
   </EntryDialog>;
 }
 
-export default function FarmOperations({ fincaId, resource, initialCreate = false, standalone = true }) {
+export default function FarmOperations({ fincaId, resource, farmArea, initialCreate = false, standalone = true }) {
   const config = operationConfig[resource];
   const turns = resource === "turnos";
   const observations = resource === "observaciones";
@@ -196,7 +208,7 @@ export default function FarmOperations({ fincaId, resource, initialCreate = fals
     </li>)}</ul>}
     <Pagination list={list} />
     {editor && !editor.closeTurn && !editor.cancelTurn &&
-      <RecordDialog fincaId={fincaId} config={config} record={editor.record} onClose={close} onSave={async (body, registroId) => {
+      <RecordDialog fincaId={fincaId} farmArea={farmArea} config={config} record={editor.record} onClose={close} onSave={async (body, registroId) => {
         await saveFarmRecord(fincaId, resource, editor.record ? body : { ...body, registroId }, editor.record?.id);
         success(editor.record ? "Cambios guardados." : "Registro guardado.");
       }} />}

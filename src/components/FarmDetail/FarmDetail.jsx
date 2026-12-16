@@ -244,7 +244,7 @@ function FarmWorkspace({ originalFarm, fincaId, sessionToken }) {
           {section === "#turnos-finca" && <FarmOperations fincaId={fincaId} resource="turnos" />}
           {section === "#tareas-finca" && <FarmTasks key={search} fincaId={fincaId} initialCreate={initialCreate} />}
           {section === "#cuaderno-finca" && <FarmOperations key={section + search} fincaId={fincaId} resource="observaciones" initialCreate={initialCreate} />}
-          {section === "#tratamientos-finca" && <FarmOperations key={section + search} fincaId={fincaId} resource="tratamientos" initialCreate={initialCreate} />}
+          {section === "#tratamientos-finca" && <FarmOperations key={section + search} fincaId={fincaId} resource="tratamientos" farmArea={farm.superficie_ha} initialCreate={initialCreate} />}
           {section === "#clima-finca" && <FarmWeather fincaId={fincaId}
             key={JSON.stringify([farm.localidad_finca, farm.departamento, farm.provincia])} />}
           {section === "#informes-finca" && <FarmReports fincaId={fincaId} farm={farm} />}

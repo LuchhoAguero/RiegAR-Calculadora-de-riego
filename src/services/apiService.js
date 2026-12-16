@@ -110,7 +110,7 @@ function farmManagementRequest(fincaId, path, { method = "GET", body, signal, ex
 }
 
 export const getFarmManagementOverview = (fincaId, signal) => farmManagementRequest(fincaId, "resumen", { signal });
-export const getFarmWaterings = (fincaId, page, { sector, desde, hasta, sectorId, sistema, fuente }, signal) => {
+export const getFarmWaterings = (fincaId, page, { sector, desde, hasta, sectorId, sistema, fuente, incluirAnulados }, signal) => {
   const query = new URLSearchParams({ pagina: page });
   if (sector) query.set("sector", sector);
   if (desde) query.set("desde", desde);
@@ -118,6 +118,7 @@ export const getFarmWaterings = (fincaId, page, { sector, desde, hasta, sectorId
   if (sectorId) query.set("sectorId", sectorId);
   if (sistema) query.set("sistema", sistema);
   if (fuente) query.set("fuente", fuente);
+  if (incluirAnulados) query.set("incluirAnulados", "1");
   return farmManagementRequest(fincaId, `riegos?${query}`, { signal });
 };
 export const getFarmTasks = (fincaId, page, state, signal) => {

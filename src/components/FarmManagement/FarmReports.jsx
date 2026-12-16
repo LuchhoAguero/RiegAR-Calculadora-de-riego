@@ -15,7 +15,13 @@ const types = { general: "General de finca", riegos: "Riegos realizados", consum
 const reportResources = ["riegos", "tareas", "observaciones", "tratamientos", "simulaciones"];
 const initial = { type: "general", sectorId: "", desde: "", hasta: "" };
 const dateText = value => value ? `${localDate.format(new Date(value))} ${localTime.format(new Date(value))}` : "";
-const dateOnly = value => value ? value.split("-").reverse().join("/") : "";
+const dateOnly = value => value.split("-").reverse().join("/");
+function reportPeriod({ desde, hasta }) {
+  if (desde && hasta) return `${dateOnly(desde)} a ${dateOnly(hasta)}`;
+  if (desde) return `Desde ${dateOnly(desde)}`;
+  if (hasta) return `Hasta ${dateOnly(hasta)}`;
+  return "Completo";
+}
 const area = value => value == null ? "" : measurement.format(value) + " ha";
 const columns = {
   riegos: ["Fecha y hora", "Sector", "Duración (min)", "Volumen (m³)", "Fuente", "Método de volumen"],
@@ -115,7 +121,7 @@ export default function FarmReports({ fincaId, farm }) {
         if (type !== "consumo") tables.push({ title: types[section], headers: columns[section], rows: items.map(rowValues[section]) });
       }
       if (!controller.signal.aborted) setReport({ title: types[type], farm: farm.nombre_finca,
-        location: farmLocation(farm) || "Ubicación sin indicar", period: [dateOnly(constraints.desde), dateOnly(constraints.hasta)].filter(Boolean).join(" a ") || "Completo",
+        location: farmLocation(farm) || "Ubicación sin indicar", period: reportPeriod(constraints),
         issued: new Date().toISOString(), tables });
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure.message);
@@ -125,7 +131,7 @@ export default function FarmReports({ fincaId, farm }) {
     }
   }
   function download() {
-    const url = URL.createObjectURL(new Blob([buildFarmCsv(report.tables)], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([buildFarmCsv(report.tables, { ...report, issued: dateText(report.issued) })], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url; link.download = "riegar-informe.csv"; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);

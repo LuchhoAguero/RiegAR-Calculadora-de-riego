@@ -10,10 +10,10 @@ import s from "./FarmManagement.module.scss";
 const titles = { riegos: "Detalle de riego", tareas: "Detalle de tarea", observaciones: "Observación de campo", tratamientos: "Detalle de tratamiento" };
 const textFields = { sectorNombre: "Sector", autor: "Registró", descripcion: "Descripción", observaciones: "Observaciones", problema: "Problema",
   recomendacion: "Recomendación", accion: "Acción sugerida", responsable: "Responsable", observacionFinal: "Observación final",
-  motivoCancelacion: "Motivo de cancelación", sistemaRiego: "Sistema de riego", metodo: "Método de aplicación",
+  motivoCancelacion: "Motivo de cancelación", motivoAnulacion: "Motivo de la anulación", sistemaRiego: "Sistema de riego", metodo: "Método de aplicación",
   volumenM3: "Volumen (m³)", duracionMin: "Duración (min)", cantidadTotal: "Cantidad total" };
 const dates = { realizadoEn: "Fecha y hora", programadaEn: "Programada", limiteEn: "Fecha límite", cerradaEn: "Cierre",
-  revisionEn: "Próxima revisión", carenciaHasta: "Fin de carencia informado", reingresoHasta: "Reingreso informado" };
+  anuladoEn: "Anulado el", revisionEn: "Próxima revisión", carenciaHasta: "Fin de carencia informado", reingresoHasta: "Reingreso informado" };
 
 export default function FarmRecordDetail({ fincaId, resource, id, onClose }) {
   const [view, setView] = useState(null);
@@ -33,6 +33,7 @@ export default function FarmRecordDetail({ fincaId, resource, id, onClose }) {
       <button className={frame.secondary} type="button" onClick={() => setRetry(value => value + 1)}>Volver a consultar</button>}</>
       : !view ? <p role="status">Cargando registro.</p> : <>
         {(view.titulo || view.producto) && <h3>{view.titulo || view.producto}</h3>}
+        {view.anuladoEn && <p>Riego anulado</p>}
         {view.estado && <p>{taskStatuses[view.vencida ? "vencida" : view.estado]}</p>}
         <dl className={s.recordData}>
           {Object.entries(dates).map(([key, label]) => view[key] && <div key={key}><dt>{label}</dt><dd><DateTime value={view[key]} /></dd></div>)}

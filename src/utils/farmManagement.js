@@ -28,22 +28,26 @@ export function wateringFields(record) {
   };
 }
 
-export function readMeasurement(raw, label, max = 1e9) {
+export function fieldIssue(field, message) {
+  return Object.assign(new Error(message), { field });
+}
+
+export function readMeasurement(raw, label, max = 1e9, field) {
   const text = raw.trim().replace(",", ".");
   if (!text) return null;
   if (!/^\d+(?:\.\d{1,3})?$/.test(text) || Number(text) <= 0 || Number(text) >= max) {
-    throw new Error(label + " debe ser un número positivo con hasta tres decimales.");
+    throw fieldIssue(field, label + " debe ser un número positivo con hasta tres decimales.");
   }
   return Number(text);
 }
 
 export function wateringPayload(fields, now = Date.now()) {
   const date = parseLocalIrrigationDate(fields.realizadoEn);
-  if (!date || Date.parse(date) > now) throw new Error("Ingresá la fecha y hora de un riego que ya se realizó.");
+  if (!date || Date.parse(date) > now) throw fieldIssue("realizadoEn", "Ingresá la fecha y hora de un riego que ya se realizó.");
   return {
     realizadoEn: date, sector: fields.sector.trim() || null,
-    duracionMin: readMeasurement(fields.duracionMin, "La duración", 1e6),
-    volumenM3: readMeasurement(fields.volumenM3, "El volumen", 1e9),
+    duracionMin: readMeasurement(fields.duracionMin, "La duración", 1e6, "duracionMin"),
+    volumenM3: readMeasurement(fields.volumenM3, "El volumen", 1e9, "volumenM3"),
     observaciones: fields.observaciones.trim() || null,
   };
 }
@@ -58,7 +62,7 @@ export function taskFields(task) {
 export function taskPayload(fields) {
   const titulo = fields.titulo.trim();
   const programadaEn = parseLocalIrrigationDate(fields.programadaEn);
-  if (!titulo) throw new Error("Ingresá el título de la tarea.");
-  if (fields.programadaEn && !programadaEn) throw new Error("Ingresá una fecha y hora previstas válidas.");
+  if (!titulo) throw fieldIssue("titulo", "Ingresá el título de la tarea.");
+  if (fields.programadaEn && !programadaEn) throw fieldIssue("programadaEn", "Ingresá una fecha y hora previstas válidas.");
   return { titulo, tipo: fields.tipo, programadaEn, observaciones: fields.observaciones.trim() || null };
 }
