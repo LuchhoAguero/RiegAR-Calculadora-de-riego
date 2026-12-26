@@ -13,7 +13,7 @@ export default function App() {
       <Navbar />
       <main>
         <ConnectionNotice />
-        {isSimulationSandbox() && <p role="note" className="demo-notice">Demostración académica · datos de prueba</p>}
+        {isSimulationSandbox() && <p role="note" className="demo-notice">Demostración · datos de prueba</p>}
         <AppRoutes />
       </main>
       <Footer />

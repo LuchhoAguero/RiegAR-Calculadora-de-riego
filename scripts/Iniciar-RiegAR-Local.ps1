@@ -1,4 +1,5 @@
 param(
+    [switch]$Correo,
     [switch]$PruebaCorreo,
     [switch]$ActualizarClave,
     [switch]$Reiniciar,
@@ -15,7 +16,8 @@ $originalSender = [Environment]::GetEnvironmentVariable('BREVO_SENDER_EMAIL', 'P
 $key = $null
 
 try {
-    if ($ActualizarClave -or [string]::IsNullOrWhiteSpace($originalKey)) {
+    $useEmail = $Correo -or $PruebaCorreo -or $ActualizarClave
+    if ($useEmail -and ($ActualizarClave -or [string]::IsNullOrWhiteSpace($originalKey))) {
         $needsKey = $ActualizarClave -or -not (Test-Path -LiteralPath $credentialPath -PathType Leaf)
         if ($needsKey) {
             $key = Read-Host -Prompt 'Pega la clave API de Brevo. Se guardara cifrada para tu usuario de Windows' -AsSecureString
@@ -42,8 +44,9 @@ try {
     if ([string]::IsNullOrWhiteSpace($originalSender)) {
         $env:BREVO_SENDER_EMAIL = 'riegar1970@gmail.com'
     }
-    $mode = if ($PruebaCorreo) { '--prueba-correo' } else { '--correo' }
-    $launcherArgs = @($mode)
+    $launcherArgs = @()
+    if ($PruebaCorreo) { $launcherArgs += '--prueba-correo' }
+    elseif ($useEmail) { $launcherArgs += '--correo' }
     if ($Reiniciar) { $launcherArgs += '--reiniciar' }
     if ($Pwa) { $launcherArgs += '--pwa' }
     & $node $launcher @launcherArgs

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "dev": "vite",
+    "dev": "vite --mode qa --host localhost --port 5173 --strictPort",
     "dev:local": "powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Iniciar-RiegAR-Local.ps1",
     "build": "vite build",
     "preview": "vite preview"

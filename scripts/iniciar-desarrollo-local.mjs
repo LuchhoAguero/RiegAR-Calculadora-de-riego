@@ -12,7 +12,8 @@ import { LOCAL_API_ORIGIN, LOCAL_APP_ORIGIN, LOCAL_FIELD_ORIGIN } from "../src/u
 import { build, createServer, preview } from "vite";
 
 const frontend = fileURLToPath(new URL("../", import.meta.url));
-const backend = resolve(frontend, "../backend-owners");
+const legacyBackend = resolve(frontend, "../backend-owners");
+const backend = existsSync(join(legacyBackend, "package.json")) ? legacyBackend : resolve(frontend, "../backend");
 const requireBackend = createRequire(join(backend, "package.json"));
 const mysql = requireBackend("mysql2/promise");
 const emailTrial = process.argv.includes("--prueba-correo");
@@ -20,7 +21,8 @@ const emailEnabled = emailTrial || process.argv.includes("--correo");
 const trial = process.argv.includes("--prueba");
 const restart = process.argv.includes("--reiniciar");
 const fieldPwa = !emailTrial && !trial && process.argv.includes("--pwa");
-const state = resolve(frontend, "../../../../Labs/riegar-desarrollo-local",
+const stateRoot = backend === legacyBackend ? "../../../../Labs/riegar-desarrollo-local" : ".riegar-local";
+const state = resolve(frontend, stateRoot,
   emailTrial ? "verificacion-correo" : trial ? "verificacion" : "datos");
 const datadir = join(state, "mysql");
 const settingsPath = join(state, "acceso.json");

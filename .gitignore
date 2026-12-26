@@ -9,6 +9,7 @@ logs
 **/*.back.*
 
 node_modules/
+.riegar-local/
 dist/
 .env
 .env.*

@@ -4,6 +4,6 @@ import { LOCAL_API_ORIGIN } from "../utils/irrigationAvailability.js";
 
 export default function ContactPage() {
   const { MODE, VITE_API_URL } = import.meta.env;
-  const showForm = MODE !== "staging" && ![LOCAL_API_ORIGIN, "http://127.0.0.1:4380"].includes(VITE_API_URL);
+  const showForm = !["staging", "qa", "production"].includes(MODE) && ![LOCAL_API_ORIGIN, "http://127.0.0.1:4380"].includes(VITE_API_URL);
   return <Contact showForm={showForm} />;
 }
